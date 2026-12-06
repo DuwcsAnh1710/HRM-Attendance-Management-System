@@ -44,13 +44,18 @@ class AttendanceIntegrationTest extends AbstractIntegrationTest {
                                 .readTree(emp.getResponse().getContentAsString()).path("result").path("employeeId")
                                 .asText();
 
+                String suffix = UUID.randomUUID().toString().substring(0, 8);
+                var shiftRes = client.post("/shifts", admin, Map.of(
+                                "shiftCode", "SH-" + suffix,
+                                "shiftName", "Att 0-24 " + suffix, "startTime", "00:00:00", "endTime", "23:59:00",
+                                "breakMinutes", 0, "lateGraceMinutes", 600, "earlyLeaveGraceMinutes",
+                                600,
+                                "isOvernight", false));
+                assertThat(shiftRes.getResponse().getStatus())
+                                .withFailMessage("shift create: " + shiftRes.getResponse().getContentAsString())
+                                .isEqualTo(201);
                 String shift = com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
-                                .readTree(client.post("/shifts", admin, Map.of(
-                                                "shiftCode", "SH-" + UUID.randomUUID().toString().substring(0, 8),
-                                                "shiftName", "Att 0-24", "startTime", "00:00:00", "endTime", "23:59:00",
-                                                "breakMinutes", 0, "lateGraceMinutes", 600, "earlyLeaveGraceMinutes",
-                                                600,
-                                                "isOvernight", false)).getResponse().getContentAsString())
+                                .readTree(shiftRes.getResponse().getContentAsString())
                                 .path("result").path("shiftId").asText();
 
                 // daysOfWeek 1..7 so the test is independent of the current weekday
