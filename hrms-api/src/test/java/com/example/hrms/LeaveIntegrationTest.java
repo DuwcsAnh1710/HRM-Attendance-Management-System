@@ -103,7 +103,11 @@ class LeaveIntegrationTest extends AbstractIntegrationTest {
 
                 var approve = client.post("/leave-requests/" + requestId + "/decision", admin,
                                 Map.of("decision", "APPROVED"));
-                assertThat(approve.getResponse().getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+                assertThat(approve.getResponse().getStatus())
+                                .withFailMessage("approveWithoutBalance status="
+                                                + approve.getResponse().getStatus() + " body="
+                                                + approve.getResponse().getContentAsString())
+                                .isEqualTo(HttpStatus.BAD_REQUEST.value());
 
                 // request still PENDING (rollback worked)
                 var mine = client.get("/leave-requests/my", token);
