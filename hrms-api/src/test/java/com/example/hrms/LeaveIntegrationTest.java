@@ -53,6 +53,9 @@ class LeaveIntegrationTest extends AbstractIntegrationTest {
                                 "employeeCode", "EMP-" + UUID.randomUUID().toString().substring(0, 8),
                                 "fullName", "Leave Test", "email", email,
                                 "password", "Password@123", "hireDate", "2026-01-01"));
+                assertThat(emp.getResponse().getStatus())
+                                .withFailMessage("employee create: " + emp.getResponse().getContentAsString())
+                                .isEqualTo(201);
                 String empId = com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
                                 .readTree(emp.getResponse().getContentAsString()).path("result").path("employeeId")
                                 .asText();
