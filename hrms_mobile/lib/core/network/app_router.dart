@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/attendance/attendance_punch_screen.dart';
+import '../../features/biometric/biometric_screen.dart';
+import '../../features/biometric/face_capture_screen.dart';
 import '../../features/dashboard/home_shell_screen.dart';
 import '../../features/login/login_screen.dart';
 import '../../features/login/splash_screen.dart';
@@ -16,6 +18,8 @@ class AppRoutes {
   static const dashboard = '/dashboard';
   static const profile = '/profile';
   static const punch = '/punch';
+  static const biometric = '/biometric';
+  static const faceCapture = '/biometric/capture';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -65,6 +69,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final isCheckIn = state.uri.queryParameters['type'] != 'out';
           return AttendancePunchScreen(isCheckIn: isCheckIn);
         },
+      ),
+      GoRoute(
+        path: AppRoutes.biometric,
+        builder: (_, __) => const BiometricScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.faceCapture,
+        builder: (_, __) => const FaceCaptureScreen(),
       ),
     ],
   );

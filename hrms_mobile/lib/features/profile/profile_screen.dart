@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/auth/session_provider.dart';
 import '../../core/error/app_failure.dart';
+import '../../core/network/app_router.dart';
 import 'profile_repository.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -57,12 +59,10 @@ class ProfileScreen extends ConsumerWidget {
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.face_outlined),
-                      title: const Text('Trạng thái sinh trắc học'),
+                      title: const Text('Sinh trắc học khuôn mặt'),
                       subtitle: Text('Consent: ${bio.consentStatus} • Profile: ${bio.profileStatus}'),
-                      trailing: Icon(
-                        bio.faceServiceAvailable ? Icons.check_circle : Icons.info_outline,
-                        color: bio.faceServiceAvailable ? Colors.green : Colors.orange,
-                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push(AppRoutes.biometric),
                     ),
                   ),
                 const SizedBox(height: 12),

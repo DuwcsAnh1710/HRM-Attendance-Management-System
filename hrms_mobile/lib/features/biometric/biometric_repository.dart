@@ -1,0 +1,61 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/auth/session_provider.dart';
+import '../../core/constants/api_endpoints.dart';
+import '../../core/error/app_failure.dart';
+import '../../core/network/dio_client.dart';
+import 'biometric_models.dart';
+
+final biometricRepositoryProvider = Provider<BiometricRepository>((ref) {
+  return BiometricRepository(ref.watch(dioClientProvider));
+});
+
+class BiometricRepository {
+  final DioClient _client;
+
+  BiometricRepository(this._client);
+
+  Future<List<BiometricConsentItem>> getMyConsents() {
+    return _client.get<List<BiometricConsentItem>>(
+      ApiEndpoints.biometricConsent,
+      parser: (json) => (json as List)
+          .map((e) => BiometricConsentItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  Future<BiometricConsentItem> recordConsent({String purpose = 'attendance_checkin'}) {
+    return _client.post<BiometricConsentItem>(
+      ApiEndpoints.biometricConsent,
+      data: {'purpose': purpose},
+      parser: (json) => BiometricConsentItem.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
+  Future<BiometricConsentItem> withdrawConsent() {
+    return _client.delete<BiometricConsentItem>(
+      ApiEndpoints.biometricConsent,
+      parser: (json) => BiometricConsentItem.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
+  Future<BiometricProfileItem?> getActiveProfileOrNull() async {
+    try {
+      return await _client.get<BiometricProfileItem>(
+        ApiEndpoints.biometricProfile,
+        parser: (json) => BiometricProfileItem.fromJson(json as Map<String, dynamic>),
+      );
+    } on AppFailure catch (e) {
+      if (e.apiCode == 1043) return null; // BIOMETRIC_PROFILE_NOT_FOUND
+      rethrow;
+    }
+  }
+
+  Future<void> revokeProfile(String profileId, {String reason = 'owner request'}) {
+    return _client.post<void>(
+      '${ApiEndpoints.biometricProfile}/$profileId/revoke',
+      queryParameters: {'reason': reason},
+      parser: (_) {},
+    );
+  }
+}

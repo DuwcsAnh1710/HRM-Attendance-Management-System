@@ -75,6 +75,22 @@ class DioClient {
     }
   }
 
+  Future<T> delete<T>(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    required T Function(Object? json) parser,
+  }) async {
+    try {
+      final response = await dio.delete<Map<String, dynamic>>(
+        path,
+        queryParameters: queryParameters,
+      );
+      return _unwrap(response.data, parser);
+    } on DioException catch (e) {
+      throw AppFailure.fromDioException(e);
+    }
+  }
+
   T _unwrap<T>(
     Map<String, dynamic>? body,
     T Function(Object? json) parser,

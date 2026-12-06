@@ -8,6 +8,7 @@ import 'package:hrms_mobile/core/error/app_failure.dart';
 import 'package:hrms_mobile/core/network/dio_client.dart';
 import 'package:hrms_mobile/core/storage/secure_storage_service.dart';
 import 'package:hrms_mobile/features/attendance/attendance_models.dart';
+import 'package:hrms_mobile/features/biometric/biometric_models.dart';
 import 'package:hrms_mobile/features/login/login_screen.dart';
 import 'package:hrms_mobile/shared/models/bootstrap_models.dart';
 
@@ -145,5 +146,26 @@ void main() {
     expect(result.resultStatus, 'SUCCESS');
     expect(result.gpsStatus, 'PASSED');
     expect(result.distanceFromLocationMeters, 12.5);
+  });
+
+  test('Biometric models parse consent and profile responses', () {
+    final consent = BiometricConsentItem.fromJson({
+      'consentId': 'c-1',
+      'purpose': 'attendance_checkin',
+      'policyVersion': '1.0',
+      'consentStatus': 'RECORDED',
+      'consentedAt': '2026-12-06T01:00:00Z',
+    });
+    final profile = BiometricProfileItem.fromJson({
+      'profileId': 'p-1',
+      'status': 'ACTIVE',
+      'encryptionKeyVersion': 'v1',
+      'embeddingDimension': 512,
+      'modelVersion': 'arcface-v1',
+    });
+
+    expect(consent.consentStatus, 'RECORDED');
+    expect(profile.status, 'ACTIVE');
+    expect(profile.embeddingDimension, 512);
   });
 }
