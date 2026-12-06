@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/session_provider.dart';
@@ -56,6 +59,25 @@ class BiometricRepository {
       '${ApiEndpoints.biometricProfile}/$profileId/revoke',
       queryParameters: {'reason': reason},
       parser: (_) {},
+    );
+  }
+
+  Future<Map<String, dynamic>> enrollImage(
+    Uint8List imageBytes, {
+    bool requireLiveness = false,
+  }) {
+    final formData = FormData.fromMap({
+      'image': MultipartFile.fromBytes(
+        imageBytes,
+        filename: 'face.jpg',
+        contentType: DioMediaType.parse('image/jpeg'),
+      ),
+      'requireLiveness': requireLiveness.toString(),
+    });
+    return _client.postMultipart<Map<String, dynamic>>(
+      ApiEndpoints.biometricEnrollImage,
+      formData: formData,
+      parser: (json) => json as Map<String, dynamic>,
     );
   }
 }

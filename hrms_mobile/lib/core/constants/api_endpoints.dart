@@ -21,10 +21,11 @@ class ApiEndpoints {
   static const String attendanceAdjustments = '/attendance-adjustments';
   static const String myAttendanceAdjustments = '/attendance-adjustments/my';
 
-  // Biometric (M5.1)
+  // Biometric (M5.1 & M5.2)
   static const String biometricConsent = '/biometric/consent';
   static const String biometricProfile = '/biometric/profile';
   static const String biometricEnroll = '/biometric/enroll';
+  static const String biometricEnrollImage = '/biometric/enroll-image';
 
   // Leave (M6)
   static const String leaveTypes = '/leave-types';

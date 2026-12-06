@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -132,7 +134,7 @@ class BiometricScreen extends ConsumerWidget {
                           FilledButton.icon(
                             onPressed: (!consentRecorded || !faceAvailable)
                                 ? null
-                                : () => context.push(AppRoutes.faceCapture),
+                                : () => _enrollFace(context, ref),
                             icon: const Icon(Icons.camera_front_outlined),
                             label: Text(
                               faceAvailable
@@ -150,6 +152,40 @@ class BiometricScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _enrollFace(BuildContext context, WidgetRef ref) async {
+    final bytes = await context.push<Uint8List>(AppRoutes.faceCapture);
+    if (bytes == null || !context.mounted) return;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      await ref.read(biometricRepositoryProvider).enrollImage(bytes);
+      await ref.read(sessionProvider.notifier).refreshBootstrap();
+      ref.invalidate(_biometricDataProvider);
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đăng ký khuôn mặt thành công!')),
+        );
+      }
+    } on AppFailure catch (e) {
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đăng ký khuôn mặt thất bại.')),
+        );
+      }
+    }
   }
 
   Future<void> _recordConsent(BuildContext context, WidgetRef ref) async {

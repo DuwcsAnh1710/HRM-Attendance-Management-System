@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/auth/session_provider.dart';
 import '../../core/error/app_failure.dart';
 import '../../core/location/location_service.dart';
+import '../../core/network/app_router.dart';
 import '../../core/permissions/permission_service.dart';
 import '../../core/utils/date_formatter.dart';
 import 'attendance_models.dart';
@@ -40,6 +43,16 @@ class _AttendancePunchScreenState extends ConsumerState<AttendancePunchScreen> {
     });
 
     try {
+      final policy = ref.read(sessionProvider).bootstrap?.policy;
+      Uint8List? faceBytes;
+      if (policy?.requireFace ?? false) {
+        faceBytes = await context.push<Uint8List>(AppRoutes.faceCapture);
+        if (faceBytes == null) {
+          if (mounted) setState(() => _isSubmitting = false);
+          return;
+        }
+      }
+
       final perm = await ref.read(permissionServiceProvider).requestLocation();
       if (perm != AppPermissionResult.granted) {
         setState(() {
@@ -62,6 +75,7 @@ class _AttendancePunchScreenState extends ConsumerState<AttendancePunchScreen> {
             longitude: fix.longitude,
             gpsAccuracyMeters: fix.accuracyMeters,
             clientRequestId: _pendingClientRequestId!,
+            faceImageBytes: faceBytes,
           );
 
       setState(() {

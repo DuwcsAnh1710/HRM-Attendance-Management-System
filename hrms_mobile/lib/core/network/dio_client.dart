@@ -75,6 +75,23 @@ class DioClient {
     }
   }
 
+  Future<T> postMultipart<T>(
+    String path, {
+    required FormData formData,
+    required T Function(Object? json) parser,
+  }) async {
+    try {
+      final response = await dio.post<Map<String, dynamic>>(
+        path,
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
+      );
+      return _unwrap(response.data, parser);
+    } on DioException catch (e) {
+      throw AppFailure.fromDioException(e);
+    }
+  }
+
   Future<T> delete<T>(
     String path, {
     Map<String, dynamic>? queryParameters,

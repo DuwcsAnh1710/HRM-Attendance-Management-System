@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/session_provider.dart';
@@ -64,6 +67,7 @@ class AttendanceRepository {
     required double longitude,
     required double gpsAccuracyMeters,
     required String clientRequestId,
+    Uint8List? faceImageBytes,
   }) {
     return _client.post<PunchResult>(
       isCheckIn ? ApiEndpoints.checkIn : ApiEndpoints.checkOut,
@@ -72,6 +76,8 @@ class AttendanceRepository {
         'longitude': longitude,
         'gpsAccuracyMeters': gpsAccuracyMeters,
         'clientRequestId': clientRequestId,
+        if (faceImageBytes != null) 'faceImageBase64': base64Encode(faceImageBytes),
+        if (faceImageBytes != null) 'faceImageMimeType': 'image/jpeg',
       },
       parser: (json) => PunchResult.fromJson(json as Map<String, dynamic>),
     );
