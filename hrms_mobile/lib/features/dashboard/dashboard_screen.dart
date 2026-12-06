@@ -122,11 +122,12 @@ class _TodayAttendanceCard extends StatelessWidget {
               children: [
                 const Icon(Icons.access_time, color: Colors.indigo),
                 const SizedBox(width: 8),
-                const Text(
-                  'Chấm công hôm nay',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                const Expanded(
+                  child: Text(
+                    'Chấm công hôm nay',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
                 ),
-                const Spacer(),
                 if (s != null)
                   Chip(
                     label: Text(s.nextAction),

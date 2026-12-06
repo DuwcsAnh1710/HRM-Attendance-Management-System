@@ -99,29 +99,47 @@ class LeaveScreen extends ConsumerWidget {
               else
                 ...data.requests.map(
                   (req) => Card(
-                    child: ListTile(
-                      title: Text('${req.typeName} (${req.totalDays} ngày)'),
-                      subtitle: Text(
-                        '${req.startDate} → ${req.endDate}\n${req.reason}',
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      isThreeLine: true,
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Chip(
-                            label: Text(req.status, style: const TextStyle(fontSize: 11)),
-                            visualDensity: VisualDensity.compact,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${req.typeName} (${req.totalDays} ngày)',
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Chip(
+                                label: Text(req.status, style: const TextStyle(fontSize: 11)),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ],
                           ),
-                          if (canRequest && req.status == 'PENDING')
-                            InkWell(
-                              onTap: () => _cancelRequest(context, ref, req.requestId),
-                              child: const Text(
-                                'Hủy đơn',
-                                style: TextStyle(fontSize: 12, color: Colors.red),
+                          const SizedBox(height: 4),
+                          Text('${req.startDate} → ${req.endDate}'),
+                          const SizedBox(height: 4),
+                          Text(
+                            req.reason,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.grey[700]),
+                          ),
+                          if (canRequest && req.status == 'PENDING') ...[
+                            const SizedBox(height: 6),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: () => _cancelRequest(context, ref, req.requestId),
+                                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                                icon: const Icon(Icons.cancel_outlined, size: 18),
+                                label: const Text('Hủy đơn'),
                               ),
                             ),
+                          ],
                         ],
                       ),
                     ),

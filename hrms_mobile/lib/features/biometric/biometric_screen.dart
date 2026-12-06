@@ -68,11 +68,13 @@ class BiometricScreen extends ConsumerWidget {
                           children: [
                             const Icon(Icons.privacy_tip_outlined, color: Colors.indigo),
                             const SizedBox(width: 8),
-                            const Text(
-                              'Đồng ý xử lý dữ liệu (Consent)',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            const Expanded(
+                              child: Text(
+                                'Đồng ý xử lý dữ liệu (Consent)',
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                              ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 8),
                             Chip(label: Text(latestConsent?.consentStatus ?? 'NONE')),
                           ],
                         ),
@@ -108,11 +110,13 @@ class BiometricScreen extends ConsumerWidget {
                           children: [
                             const Icon(Icons.face_retouching_natural, color: Colors.indigo),
                             const SizedBox(width: 8),
-                            const Text(
-                              'Hồ sơ khuôn mặt (Face Profile)',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            const Expanded(
+                              child: Text(
+                                'Hồ sơ khuôn mặt (Face Profile)',
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                              ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 8),
                             Chip(label: Text(profile?.status ?? 'NONE')),
                           ],
                         ),
