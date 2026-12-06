@@ -53,6 +53,7 @@ class AttendanceIntegrationTest extends AbstractIntegrationTest {
                                                 "isOvernight", false)).getResponse().getContentAsString())
                                 .path("result").path("shiftId").asText();
 
+                // daysOfWeek 1..7 so the test is independent of the current weekday
                 client.post("/shift-assignments", admin, Map.of(
                                 "employeeId", empId, "shiftId", shift,
                                 "effectiveFrom", "2026-01-01", "daysOfWeek", List.of(1, 2, 3, 4, 5, 6, 7)));

@@ -80,8 +80,10 @@ class LeaveIntegrationTest extends AbstractIntegrationTest {
                                 "leaveTypeId", annualTypeId,
                                 "startDate", "2026-12-07", "endDate", "2026-12-13",
                                 "reason", "Family trip"));
+                assertThat(res.getResponse().getContentAsString())
+                .withFailMessage("submit status=" + res.getResponse().getStatus())
+                .contains("\"totalDays\":5.00");
                 assertThat(res.getResponse().getStatus()).isEqualTo(201);
-                assertThat(res.getResponse().getContentAsString()).contains("\"totalDays\":5.00");
         }
 
         @Test
