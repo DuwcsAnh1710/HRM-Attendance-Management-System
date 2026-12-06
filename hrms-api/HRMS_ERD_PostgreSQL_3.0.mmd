@@ -1,0 +1,191 @@
+erDiagram
+    %% HR CORE
+    departments {
+        uuid department_id PK
+        varchar(30) department_code
+        varchar(150) department_name
+    }
+    positions {
+        uuid position_id PK
+        varchar(30) position_code
+        varchar(150) position_name
+    }
+    employees {
+        uuid employee_id PK
+        uuid department_id FK
+        uuid position_id FK
+    }
+    %% RBAC
+    roles {
+        uuid role_id PK
+        varchar(50) role_code
+        varchar(100) role_name
+    }
+    permissions {
+        uuid permission_id PK
+        varchar(100) permission_code
+        varchar(150) permission_name
+    }
+    employee_roles {
+        uuid employee_id PK
+        uuid role_id PK
+        uuid assigned_by FK
+    }
+    role_permissions {
+        uuid role_id PK
+        uuid permission_id PK
+        timestamptz assigned_at
+    }
+    %% SHIFT
+    work_shifts {
+        uuid shift_id PK
+        varchar(30) shift_code
+        varchar(100) shift_name
+    }
+    employee_shift_assignments {
+        uuid assignment_id PK
+        uuid employee_id FK
+        uuid shift_id FK
+        uuid assigned_by FK
+    }
+    shift_assignment_days {
+        uuid assignment_id PK
+        smallint day_of_week PK
+    }
+    %% LOCATION & POLICY
+    work_locations {
+        uuid location_id PK
+        varchar(30) location_code
+        varchar(150) location_name
+    }
+    attendance_policies {
+        uuid policy_id PK
+        varchar(50) policy_code
+        varchar(150) policy_name
+    }
+    attendance_policy_locations {
+        uuid policy_location_id PK
+        uuid policy_id FK
+        uuid location_id FK
+    }
+    %% DEVICE & BIOMETRIC
+    registered_devices {
+        uuid device_id PK
+        uuid employee_id FK
+        varchar(150) device_name
+    }
+    employee_biometric_profiles {
+        uuid profile_id PK
+        uuid employee_id FK
+        bytea embedding_ciphertext
+    }
+    biometric_consents {
+        uuid consent_id PK
+        uuid employee_id FK
+        varchar(100) purpose
+    }
+    biometric_profile_history {
+        uuid history_id PK
+        uuid profile_id FK
+        uuid employee_id FK
+        uuid performed_by FK
+    }
+    %% ATTENDANCE
+    attendances {
+        uuid attendance_id PK
+        uuid employee_id FK
+        uuid shift_id FK
+        uuid location_id FK
+        uuid policy_id FK
+    }
+    checkin_attempts {
+        uuid attempt_id PK
+        uuid employee_id FK
+        uuid attendance_id FK
+        uuid device_id FK
+        uuid profile_id FK
+        uuid location_id FK
+        uuid policy_id FK
+    }
+    attendance_events {
+        uuid event_id PK
+        uuid attendance_id FK
+        uuid attempt_id FK
+    }
+    attendance_adjustments {
+        uuid adjustment_id PK
+        uuid attendance_id FK
+        uuid employee_id FK
+    }
+    attendance_adjustment_approvals {
+        uuid approval_id PK
+        uuid adjustment_id FK
+        uuid approver_id FK
+    }
+    %% LEAVE
+    leave_types {
+        uuid leave_type_id PK
+        varchar(30) type_code
+        varchar(100) type_name
+    }
+    leave_requests {
+        uuid request_id PK
+        uuid employee_id FK
+        uuid leave_type_id FK
+    }
+    leave_balances {
+        uuid balance_id PK
+        uuid employee_id FK
+        uuid leave_type_id FK
+    }
+    leave_approvals {
+        uuid approval_id PK
+        uuid request_id FK
+        uuid approver_id FK
+    }
+    leave_balance_transactions {
+        uuid transaction_id PK
+        uuid balance_id FK
+        uuid request_id FK
+        uuid created_by FK
+    }
+    departments ||--o{ employees : "one to zero or many"
+    positions ||--o{ employees : "one to zero or many"
+    employees ||--o{ employee_roles : "one to zero or many"
+    roles ||--o{ employee_roles : "one to zero or many"
+    roles ||--o{ role_permissions : "one to zero or many"
+    permissions ||--o{ role_permissions : "one to zero or many"
+    work_shifts ||--o{ employee_shift_assignments : "one to zero or many"
+    employees ||--o{ employee_shift_assignments : "one to zero or many"
+    employee_shift_assignments ||--o{ shift_assignment_days : "one to one or many"
+    attendance_policies ||--o{ attendance_policy_locations : "one to zero or many"
+    work_locations ||--o{ attendance_policy_locations : "one to zero or many"
+    employees ||--o{ registered_devices : "one to zero or many"
+    employees ||--o{ employee_biometric_profiles : "one to zero or many"
+    employees ||--o{ biometric_consents : "one to zero or many"
+    employee_biometric_profiles ||--o{ biometric_profile_history : "one to zero or many"
+    employees ||--o{ attendances : "one to zero or many"
+    work_shifts ||--o{ attendances : "one to zero or many"
+    work_locations ||--o{ attendances : "one to zero or many"
+    attendance_policies ||--o{ attendances : "one to zero or many"
+    employees ||--o{ checkin_attempts : "one to zero or many"
+    attendances ||--o{ checkin_attempts : "one to zero or many"
+    registered_devices ||--o{ checkin_attempts : "one to zero or many"
+    employee_biometric_profiles ||--o{ checkin_attempts : "one to zero or many"
+    work_locations ||--o{ checkin_attempts : "one to zero or many"
+    attendance_policies ||--o{ checkin_attempts : "one to zero or many"
+    attendances ||--o{ attendance_events : "one to zero or many"
+    checkin_attempts ||--o{ attendance_events : "one to zero or zero or one"
+    attendances ||--o{ attendance_adjustments : "one to zero or many"
+    employees ||--o{ attendance_adjustments : "one to zero or many"
+    attendance_adjustments ||--o{ attendance_adjustment_approvals : "one to zero or many"
+    employees ||--o{ attendance_adjustment_approvals : "one to zero or many"
+    employees ||--o{ leave_requests : "one to zero or many"
+    leave_types ||--o{ leave_requests : "one to zero or many"
+    employees ||--o{ leave_balances : "one to zero or many"
+    leave_types ||--o{ leave_balances : "one to zero or many"
+    leave_requests ||--o{ leave_approvals : "one to zero or many"
+    employees ||--o{ leave_approvals : "one to zero or many"
+    leave_balances ||--o{ leave_balance_transactions : "one to zero or many"
+    leave_requests ||--o{ leave_balance_transactions : "one to zero or many"
+    employees ||--o{ leave_balance_transactions : "one to zero or many"

@@ -1,0 +1,28 @@
+# Build
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Secrets — NEVER commit
+.env
+*.env.local
+
+# Database dumps (contain data; keep out of git)
+*.dump
+
+# Logs
+*.log
+logs/
+
+# Extracted docs / temp
+erd3_text.txt
+*.tmp
