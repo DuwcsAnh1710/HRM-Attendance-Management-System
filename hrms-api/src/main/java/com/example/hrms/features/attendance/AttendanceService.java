@@ -9,6 +9,7 @@ import com.example.hrms.features.biometric.BiometricService;
 import com.example.hrms.features.biometric.EmployeeBiometricProfileRepository;
 import com.example.hrms.features.biometric.FaceVerificationService;
 import com.example.hrms.features.biometric.RegisteredDeviceRepository;
+import com.example.hrms.features.hr.EmployeeRepository;
 import com.example.hrms.features.location.AttendancePolicyLocationRepository;
 import com.example.hrms.features.location.AttendancePolicyRepository;
 import com.example.hrms.features.location.WorkLocation;
@@ -59,6 +60,7 @@ public class AttendanceService {
     WorkLocationRepository workLocationRepository;
     RegisteredDeviceRepository deviceRepository;
     EmployeeBiometricProfileRepository biometricProfileRepository;
+    EmployeeRepository employeeRepository;
     CheckinAttemptAuditService attemptAuditService;
     BiometricService biometricService;
     FaceVerificationService faceVerificationService;
@@ -138,6 +140,11 @@ public class AttendanceService {
      */
     @Transactional
     public PunchResponse punch(UUID employeeId, boolean checkIn, PunchRequest request, float[] faceEmbedding) {
+        var employee = employeeRepository.findById(employeeId)
+                .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
+        if (!"ACTIVE".equals(employee.getStatus())) {
+            throw new AppException(ErrorCode.ACCOUNT_DISABLED);
+        }
         // double-submit protection: replayed client request returns the same outcome
         if (request.getClientRequestId() != null && !request.getClientRequestId().isBlank()) {
             var existing = attemptRepository.findByClientRequestId(request.getClientRequestId());

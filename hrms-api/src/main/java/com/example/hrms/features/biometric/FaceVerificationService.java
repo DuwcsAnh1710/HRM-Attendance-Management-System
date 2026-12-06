@@ -28,6 +28,11 @@ public interface FaceVerificationService {
      */
     Result verify(UUID employeeId, float[] candidateEmbedding);
 
+    /** Whether a real face verification service (M5.2) is configured and available. */
+    default boolean isAvailable() {
+        return false;
+    }
+
     record Result(Status status, Float score, String modelVersion, String detail) {
     }
 }

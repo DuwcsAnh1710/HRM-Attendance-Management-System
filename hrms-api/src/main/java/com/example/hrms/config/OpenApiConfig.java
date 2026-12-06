@@ -98,4 +98,10 @@ public class OpenApiConfig {
                 return GroupedOpenApi.builder().group("07 - Dashboards")
                                 .pathsToMatch("/dashboards/**").build();
         }
+
+        @Bean
+        public GroupedOpenApi mobileGroup() {
+                return GroupedOpenApi.builder().group("08 - Mobile")
+                                .pathsToMatch("/mobile/**").build();
+        }
 }

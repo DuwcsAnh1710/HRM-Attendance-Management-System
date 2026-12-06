@@ -51,16 +51,25 @@ public class SecurityConfig {
                     throw new JwtException("Token has been revoked");
                 }
             }
-            // tokens issued before the employee's last password change are stale
+            // tokens issued before the employee's last password change or for non-ACTIVE accounts are rejected
             java.time.Instant issuedAt = jwt.getIssuedAt();
-            java.time.Instant changedAt = jdbcTemplate.query(
-                    "SELECT password_changed_at FROM employees WHERE employee_id::text = ?",
+            Object[] row = jdbcTemplate.query(
+                    "SELECT status, password_changed_at FROM employees WHERE employee_id::text = ?",
                     rs -> {
-                        rs.next();
-                        java.sql.Timestamp ts = rs.getTimestamp(1);
-                        return ts == null ? null : ts.toInstant();
+                        if (!rs.next()) {
+                            return null;
+                        }
+                        java.sql.Timestamp ts = rs.getTimestamp("password_changed_at");
+                        return new Object[] {
+                                rs.getString("status"),
+                                ts == null ? null : ts.toInstant()
+                        };
                     },
                     jwt.getSubject());
+            if (row == null || !"ACTIVE".equals(row[0])) {
+                throw new JwtException("Employee account is not active");
+            }
+            java.time.Instant changedAt = (java.time.Instant) row[1];
             if (issuedAt != null && changedAt != null && issuedAt.isBefore(changedAt)) {
                 throw new JwtException("Token issued before password change");
             }

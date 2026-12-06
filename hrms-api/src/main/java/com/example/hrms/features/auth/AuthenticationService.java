@@ -60,8 +60,8 @@ public class AuthenticationService {
     String signerKey;
 
     @NonFinal
-    @Value("${app.jwt.expiration:3600}")
-    long expirationSeconds;
+    @Value("${app.jwt.expiration:3600000}")
+    long expirationMillis;
 
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
         // legacy login (legacy_users) replaced by employees.email per M1 decision.
@@ -201,7 +201,7 @@ public class AuthenticationService {
                 .subject(employee.getEmployeeId().toString())
                 .issuer("hrms-api")
                 .issueTime(new Date())
-                .expirationTime(new Date(Instant.now().plus(expirationSeconds, ChronoUnit.SECONDS).toEpochMilli()))
+                .expirationTime(new Date(Instant.now().plusMillis(expirationMillis).toEpochMilli()))
                 .jwtID(UUID.randomUUID().toString())
                 .claim("scope", String.join(" ", permissions))
                 .claim("roles", String.join(" ", roles))
