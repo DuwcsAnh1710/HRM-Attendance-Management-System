@@ -39,33 +39,12 @@ jobs:
         working-directory: hrms-api
         run: |
           export PGPASSWORD=hrms_test_pw
-          docker exec ${{ job.services.postgres.id }} psql -U hrms_user -d hrms_test_db \
-            -f - < src/test/resources/setup_test_db.sql
-          docker exec ${{ job.services.postgres.id }} psql -U hrms_user -d hrms_test_db \
-            -f - < backups/seed_test_rbac_leave.sql
-
-      - name: Seed test admin
-        working-directory: hrms-api
-        run: |
-          HASH=$(mvn -q dependency:build-classpath -Dmdep.outputFile=cp.txt \
-            && java -cp "target/classes:$(cat cp.txt)" -e 2>/dev/null || true)
-          # BCrypt hash generated at build time via jshell
-          HASH=$(jshell --class-path "$(cat cp.txt)" <<'EOF' 2>/dev/null | tail -1
-          import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-          System.out.println(new BCryptPasswordEncoder(10).encode("Admin@12345"));
-          /exit
-          EOF
-          )
-          export PGPASSWORD=hrms_test_pw
-          docker exec ${{ job.services.postgres.id }} psql -U hrms_user -d hrms_test_db -c \
-            "INSERT INTO employees (employee_id, employee_code, full_name, email, password_hash, hire_date, status) \
-             VALUES (gen_random_uuid(), 'EMP_ADMIN', 'Test Admin', 'test-admin@hrms.local', '$HASH', CURRENT_DATE, 'ACTIVE') \
-             ON CONFLICT DO NOTHING;"
-          docker exec ${{ job.services.postgres.id }} psql -U hrms_user -d hrms_test_db -c \
-            "INSERT INTO employee_roles (employee_id, role_id, assigned_at) \
-             SELECT e.employee_id, r.role_id, NOW() FROM employees e, roles r \
-             WHERE e.email='test-admin@hrms.local' AND r.role_code='ADMIN' \
-             ON CONFLICT DO NOTHING;"
+          psql -h localhost -p 5432 -U hrms_user -d hrms_test_db \
+            -f src/test/resources/setup_test_db.sql
+          psql -h localhost -p 5432 -U hrms_user -d hrms_test_db \
+            -f src/test/resources/seed_test_rbac_leave.sql
+          psql -h localhost -p 5432 -U hrms_user -d hrms_test_db \
+            -f src/test/resources/seed_test_admin.sql
 
       - name: Build & test
         working-directory: hrms-api
