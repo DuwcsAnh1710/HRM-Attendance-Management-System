@@ -61,6 +61,16 @@ jobs:
             echo "===== $f ====="
             grep -E 'Tests run|FAILURE|ERROR|Exception|Caused by' "$f" | head -20 || true
           done
+          echo '===== DB dump ====='
+          export PGPASSWORD=hrms_test_pw
+          psql -h localhost -U hrms_user -d hrms_test_db -c \
+            "SELECT e.email, a.shift_id, a.effective_from, a.effective_to FROM employee_shift_assignments a JOIN employees e ON e.employee_id=a.employee_id;"
+          psql -h localhost -U hrms_user -d hrms_test_db -c \
+            "SELECT s.assignment_id, s.day_of_week FROM shift_assignment_days s;"
+          psql -h localhost -U hrms_user -d hrms_test_db -c \
+            "SELECT punch_type, result_status, failure_reason FROM checkin_attempts ORDER BY attempted_at DESC LIMIT 10;"
+          psql -h localhost -U hrms_user -d hrms_test_db -c \
+            "SELECT NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh' AS hcm_now, NOW() AS utc_now;"
 
       - name: Upload test reports on failure
         if: failure()

@@ -34,10 +34,16 @@ class LeaveIntegrationTest extends AbstractIntegrationTest {
         static void setup(ApplicationContext ctx) throws Exception {
                 client = new TestClient((WebApplicationContext) ctx);
                 admin = client.login(ADMIN_EMAIL, ADMIN_PASSWORD);
-                annualTypeId = com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+                var types = com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
                                 .readTree(client.get("/leave-types", admin).getResponse().getContentAsString())
-                                .path("result").elements().next().path("leaveTypeId").asText();
-                // make sure ANNUAL is found
+                                .path("result");
+                annualTypeId = null;
+                for (var t : types) {
+                    if ("ANNUAL".equals(t.path("typeCode").asText())) {
+                                annualTypeId = t.path("leaveTypeId").asText();
+                                break;
+                    }
+                }
                 assertThat(annualTypeId).isNotBlank();
         }
 
