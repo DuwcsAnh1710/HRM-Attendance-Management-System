@@ -69,6 +69,13 @@ public enum ErrorCode {
     LEAVE_INSUFFICIENT_BALANCE(1060, "Insufficient leave balance"),
     INVALID_LEAVE_PERIOD(1061, "Leave period must be FULL_DAY, MORNING or AFTERNOON"),
     LEAVE_NO_WORKING_DAYS(1062, "No working days found in the selected range for your shift schedule"),
+    FACE_IMAGE_INVALID(1063, "Face image is missing, malformed, or unsupported format"),
+    FACE_IMAGE_TOO_LARGE(1064, "Face image exceeds the maximum allowed size"),
+    FACE_NOT_DETECTED(1065, "No face detected in the image"),
+    MULTIPLE_FACES(1066, "Multiple faces detected; only one face is allowed"),
+    FACE_QUALITY_FAILED(1067, "Face image quality did not meet biometric requirements"),
+    LIVENESS_FAILED(1068, "Liveness verification failed"),
+    MODEL_VERSION_MISMATCH(1069, "Biometric profile model version is incompatible; re-enrollment required"),
     ;
 
     private int code;

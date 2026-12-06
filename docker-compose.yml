@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: hrms-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hrms_db}
+      POSTGRES_USER: ${POSTGRES_USER:-hrms_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    networks:
+      - hrms_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hrms_user} -d ${POSTGRES_DB:-hrms_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  face-service:
+    build:
+      context: ./face-service
+      dockerfile: Dockerfile
+    container_name: hrms-face-service
+    restart: unless-stopped
+    # Internal-only: expose 8001 on hrms_internal network, never publish to host/Internet
+    expose:
+      - "8001"
+    environment:
+      FACE_API_KEY: ${FACE_API_KEY:?Set FACE_API_KEY in .env}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-opencv_sface}
+      MODEL_DIR: /app/models
+      FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-0.363}
+      THRESHOLD_VERSION: ${THRESHOLD_VERSION:-sface-cosine-v1}
+      LIVENESS_MODE: ${LIVENESS_MODE:-not_implemented}
+    networks:
+      - hrms_internal
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8001/internal/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+networks:
+  hrms_internal:
+    driver: bridge
+
+volumes:
+  postgres_data:

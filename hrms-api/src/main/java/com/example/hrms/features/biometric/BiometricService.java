@@ -7,6 +7,7 @@ import com.example.hrms.features.biometric.dto.ConsentResponse;
 import com.example.hrms.features.biometric.dto.EnrollmentRequest;
 import com.example.hrms.features.biometric.dto.EnrollmentResponse;
 import com.example.hrms.features.biometric.dto.ProfileResponse;
+import com.example.hrms.features.hr.EmployeeRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -14,7 +15,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -39,6 +43,8 @@ public class BiometricService {
     EmployeeBiometricProfileRepository profileRepository;
     BiometricProfileHistoryRepository historyRepository;
     BiometricCryptoService cryptoService;
+    PythonFaceServiceClient pythonFaceServiceClient;
+    EmployeeRepository employeeRepository;
 
     // ==================== consent ====================
 
@@ -156,6 +162,104 @@ public class BiometricService {
                 .enrolledAt(profile.getEnrolledAt())
                 .replaced(replaced)
                 .build();
+    }
+
+    /**
+     * M5.2 image-based enrollment: validates employee status, consent, MIME/size,
+     * delegates CV extraction to Python, then encrypts embedding with AES-256-GCM.
+     */
+    @Transactional
+    public EnrollmentResponse enrollImage(
+            UUID employeeId,
+            byte[] imageBytes,
+            String mimeType,
+            String filename,
+            boolean requireLiveness) {
+        var employee = employeeRepository.findById(employeeId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        if (!"ACTIVE".equals(employee.getStatus())) {
+            throw new AppException(ErrorCode.ACCOUNT_DISABLED);
+        }
+        if (!hasValidConsent(employeeId)) {
+            throw new AppException(ErrorCode.BIOMETRIC_CONSENT_REQUIRED);
+        }
+        if (imageBytes == null || imageBytes.length == 0) {
+            throw new AppException(ErrorCode.FACE_IMAGE_INVALID);
+        }
+        if (imageBytes.length > 5 * 1024 * 1024) {
+            throw new AppException(ErrorCode.FACE_IMAGE_TOO_LARGE);
+        }
+        String normalizedMime = mimeType == null ? "" : mimeType.split(";")[0].trim().toLowerCase();
+        if (!"image/jpeg".equals(normalizedMime) && !"image/png".equals(normalizedMime)) {
+            throw new AppException(ErrorCode.FACE_IMAGE_INVALID);
+        }
+
+        var remote = pythonFaceServiceClient.enrollImage(
+                imageBytes, normalizedMime, filename, requireLiveness, UUID.randomUUID().toString());
+        if (!remote.success() || remote.embedding() == null || remote.embedding().isEmpty()) {
+            throw mapEnrollFailure(remote.failureReason());
+        }
+
+        byte[] raw = new byte[remote.embedding().size() * 4];
+        try {
+            ByteBuffer buf = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+            for (Float v : remote.embedding()) {
+                buf.putFloat(v);
+            }
+            var existing = profileRepository.findActiveProfile(employeeId);
+            boolean replaced = existing.isPresent();
+            if (replaced) {
+                var p = existing.get();
+                p.setStatus("REPLACED");
+                p.setRevokedAt(Instant.now());
+                profileRepository.saveAndFlush(p);
+            }
+
+            byte[] ciphertext = cryptoService.encrypt(raw);
+            EmployeeBiometricProfile profile = EmployeeBiometricProfile.builder()
+                    .profileId(UUID.randomUUID())
+                    .employeeId(employeeId)
+                    .embeddingCiphertext(ciphertext)
+                    .encryptionKeyVersion(cryptoService.keyVersion())
+                    .embeddingDimension(remote.embeddingDimension())
+                    .modelVersion(remote.modelVersion())
+                    .status("ACTIVE")
+                    .enrolledAt(Instant.now())
+                    .build();
+            profile = profileRepository.save(profile);
+
+            historyRepository.save(BiometricProfileHistory.builder()
+                    .historyId(UUID.randomUUID())
+                    .profileId(profile.getProfileId())
+                    .employeeId(employeeId)
+                    .action(replaced ? "REPLACED" : "ENROLLED")
+                    .performedBy(employeeId)
+                    .reason(replaced ? "re-enrollment" : null)
+                    .performedAt(Instant.now())
+                    .build());
+
+            return EnrollmentResponse.builder()
+                    .profileId(profile.getProfileId().toString())
+                    .status(profile.getStatus())
+                    .enrolledAt(profile.getEnrolledAt())
+                    .replaced(replaced)
+                    .build();
+        } finally {
+            Arrays.fill(raw, (byte) 0);
+        }
+    }
+
+    private AppException mapEnrollFailure(String reason) {
+        if (reason == null) {
+            return new AppException(ErrorCode.FACE_QUALITY_FAILED);
+        }
+        return switch (reason) {
+            case "FACE_NOT_DETECTED" -> new AppException(ErrorCode.FACE_NOT_DETECTED);
+            case "MULTIPLE_FACES" -> new AppException(ErrorCode.MULTIPLE_FACES);
+            case "LIVENESS_FAILED" -> new AppException(ErrorCode.LIVENESS_FAILED);
+            case "LIVENESS_NOT_IMPLEMENTED" -> new AppException(ErrorCode.FACE_NOT_IMPLEMENTED);
+            default -> new AppException(ErrorCode.FACE_QUALITY_FAILED);
+        };
     }
 
     public ProfileResponse myProfile(UUID employeeId) {

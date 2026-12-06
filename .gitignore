@@ -26,3 +26,10 @@ logs/
 # Extracted docs / temp
 erd3_text.txt
 *.tmp
+
+# Python / Face Service
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+face-service/models/*.onnx

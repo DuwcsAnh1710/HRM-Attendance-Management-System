@@ -18,7 +18,7 @@ import java.util.UUID;
 public interface FaceVerificationService {
 
     enum Status {
-        MATCH, NO_MATCH, NOT_IMPLEMENTED, UNAVAILABLE
+        MATCH, NO_MATCH, QUALITY_FAILED, LIVENESS_FAILED, MODEL_MISMATCH, NOT_IMPLEMENTED, UNAVAILABLE
     }
 
     /**
@@ -27,6 +27,19 @@ public interface FaceVerificationService {
      * @return verification outcome; NEVER logs embeddings
      */
     Result verify(UUID employeeId, float[] candidateEmbedding);
+
+    /**
+     * M5.2 image-based 1:1 verification: Spring Boot decrypts the employee's
+     * reference embedding in memory and delegates CV + liveness + matching to Python.
+     */
+    default Result verifyImage(
+            UUID employeeId,
+            byte[] probeImage,
+            String mimeType,
+            boolean requireLiveness,
+            String requestId) {
+        return new Result(Status.NOT_IMPLEMENTED, null, "placeholder", "Face service not integrated yet");
+    }
 
     /** Whether a real face verification service (M5.2) is configured and available. */
     default boolean isAvailable() {

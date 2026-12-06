@@ -260,15 +260,40 @@ public class AttendanceService {
             }
             attempt.setProfileId(profileOpt.get().getProfileId());
 
-            if (faceEmbedding == null || faceEmbedding.length == 0) {
-                attempt.setResultStatus("FAILED");
-                attempt.setFailureReason("FACE_EMBEDDING_REQUIRED");
-                attemptAuditService.recordFailure(attempt);
-                throw new AppException(ErrorCode.FACE_EMBEDDING_REQUIRED);
+            FaceVerificationService.Result result;
+            if (request.getFaceImageBase64() != null && !request.getFaceImageBase64().isBlank()) {
+                byte[] probeBytes;
+                try {
+                    probeBytes = java.util.Base64.getDecoder().decode(request.getFaceImageBase64());
+                } catch (IllegalArgumentException e) {
+                    attempt.setResultStatus("FAILED");
+                    attempt.setFailureReason("FACE_IMAGE_INVALID");
+                    attemptAuditService.recordFailure(attempt);
+                    throw new AppException(ErrorCode.FACE_IMAGE_INVALID);
+                }
+                result = faceVerificationService.verifyImage(
+                        employeeId,
+                        probeBytes,
+                        request.getFaceImageMimeType(),
+                        Boolean.TRUE.equals(policy.getRequireLiveness()),
+                        request.getClientRequestId());
+                attempt.setLivenessStatus(Boolean.TRUE.equals(policy.getRequireLiveness())
+                        ? (result.status() == FaceVerificationService.Status.LIVENESS_FAILED ? "FAILED"
+                                : result.status() == FaceVerificationService.Status.NOT_IMPLEMENTED ? "NOT_RUN"
+                                        : "PASSED")
+                        : "NOT_RUN");
+            } else {
+                if (faceEmbedding == null || faceEmbedding.length == 0) {
+                    attempt.setResultStatus("FAILED");
+                    attempt.setFailureReason("FACE_EMBEDDING_REQUIRED");
+                    attemptAuditService.recordFailure(attempt);
+                    throw new AppException(ErrorCode.FACE_EMBEDDING_REQUIRED);
+                }
+                // 1:1 verification against the employee's own profile only
+                result = faceVerificationService.verify(employeeId, faceEmbedding);
+                attempt.setLivenessStatus("NOT_RUN");
             }
-            // 1:1 verification against the employee's own profile only
-            var result = faceVerificationService.verify(employeeId, faceEmbedding);
-            attempt.setLivenessStatus("NOT_RUN");
+
             attempt.setVerificationMethod("FACE");
             if (result.score() != null) {
                 attempt.setFaceMatchScore(BigDecimal.valueOf(result.score()));
@@ -281,6 +306,24 @@ public class AttendanceService {
                     attempt.setFailureReason("FACE_NO_MATCH");
                     attemptAuditService.recordFailure(attempt);
                     throw new AppException(ErrorCode.FACE_NO_MATCH);
+                }
+                case QUALITY_FAILED -> {
+                    attempt.setResultStatus("FAILED");
+                    attempt.setFailureReason("FACE_QUALITY_FAILED");
+                    attemptAuditService.recordFailure(attempt);
+                    throw new AppException(ErrorCode.FACE_QUALITY_FAILED);
+                }
+                case LIVENESS_FAILED -> {
+                    attempt.setResultStatus("FAILED");
+                    attempt.setFailureReason("LIVENESS_FAILED");
+                    attemptAuditService.recordFailure(attempt);
+                    throw new AppException(ErrorCode.LIVENESS_FAILED);
+                }
+                case MODEL_MISMATCH -> {
+                    attempt.setResultStatus("FAILED");
+                    attempt.setFailureReason("MODEL_VERSION_MISMATCH");
+                    attemptAuditService.recordFailure(attempt);
+                    throw new AppException(ErrorCode.MODEL_VERSION_MISMATCH);
                 }
                 case NOT_IMPLEMENTED -> {
                     attempt.setResultStatus("FAILED");

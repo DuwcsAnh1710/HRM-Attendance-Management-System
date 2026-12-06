@@ -25,6 +25,9 @@ public abstract class AbstractIntegrationTest {
         registry.add("app.biometric.encryption-key",
                 () -> Base64.getEncoder().encodeToString(new byte[32]));
         registry.add("app.biometric.key-version", () -> "v1");
-        registry.add("app.biometric.face-service-url", () -> "");
+        registry.add("app.biometric.face-service-url",
+                () -> System.getenv().getOrDefault("FACE_SERVICE_URL", ""));
+        registry.add("app.biometric.face-service-api-key",
+                () -> System.getenv().getOrDefault("FACE_SERVICE_API_KEY", ""));
     }
 }

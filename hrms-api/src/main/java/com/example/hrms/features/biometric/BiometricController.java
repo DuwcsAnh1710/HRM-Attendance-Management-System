@@ -11,9 +11,11 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -61,6 +63,23 @@ public class BiometricController {
     public ApiResponse<EnrollmentResponse> enroll(@Valid @RequestBody EnrollmentRequest request) {
         return ApiResponse.<EnrollmentResponse>builder()
                 .result(biometricService.enroll(me(), request)).build();
+    }
+
+    @PostMapping(value = "/biometric/enroll-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('BIOMETRIC_WRITE')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<EnrollmentResponse> enrollImage(
+            @RequestParam("image") MultipartFile image,
+            @RequestParam(value = "requireLiveness", defaultValue = "false") boolean requireLiveness)
+            throws java.io.IOException {
+        return ApiResponse.<EnrollmentResponse>builder()
+                .result(biometricService.enrollImage(
+                        me(),
+                        image.getBytes(),
+                        image.getContentType(),
+                        image.getOriginalFilename(),
+                        requireLiveness))
+                .build();
     }
 
     @GetMapping("/biometric/profile")

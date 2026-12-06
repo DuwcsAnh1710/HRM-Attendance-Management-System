@@ -37,7 +37,16 @@ public class PunchRequest {
 
     /**
      * Base64 float32 LE embedding, required when the active policy has
-     * require_face=true. Ignored (never logged) when face is not required.
+     * require_face=true (legacy M5.1). Ignored (never logged) when face is not required.
      */
     String faceEmbeddingBase64;
+
+    /**
+     * M5.2 probe image (Base64-encoded JPEG/PNG) sent by Mobile App.
+     * Preferred over faceEmbeddingBase64 when M5.2 Python Face Service is active.
+     */
+    String faceImageBase64;
+
+    /** Optional MIME type for faceImageBase64 (default image/jpeg). */
+    String faceImageMimeType;
 }
