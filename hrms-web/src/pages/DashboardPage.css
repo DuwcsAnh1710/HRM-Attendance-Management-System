@@ -1,0 +1,74 @@
+.chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-5);
+  min-height: 184px;
+  padding-top: var(--space-4);
+  overflow-x: auto;
+}
+
+.chart-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 64px;
+  flex: 1 1 64px;
+}
+
+.chart-bar-val {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.chart-bar-rect {
+  width: 100%;
+  max-width: 64px;
+  background-color: var(--brand);
+  border-radius: var(--radius-xs);
+  min-height: 8px;
+}
+
+.chart-bar-label {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+
+.attention-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.attention-heading {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.attention-count {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.personal-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
+}
+
+.personal-clock-time {
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (max-width: 1023px) {
+  .personal-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

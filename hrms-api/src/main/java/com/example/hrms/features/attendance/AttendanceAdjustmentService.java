@@ -5,6 +5,7 @@ import com.example.hrms.common.exception.ErrorCode;
 import com.example.hrms.features.attendance.dto.AdjustmentRequest;
 import com.example.hrms.features.attendance.dto.AdjustmentResponse;
 import com.example.hrms.features.attendance.dto.ApprovalRequest;
+import com.example.hrms.features.hr.EmployeeRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -28,6 +29,7 @@ public class AttendanceAdjustmentService {
     AttendanceAdjustmentRepository adjustmentRepository;
     AttendanceAdjustmentApprovalRepository approvalRepository;
     AttendanceRepository attendanceRepository;
+    EmployeeRepository employeeRepository;
 
     /**
      * Employee requests a change to their own attendance record.
@@ -118,10 +120,15 @@ public class AttendanceAdjustmentService {
     }
 
     private AdjustmentResponse toResponse(AttendanceAdjustment a) {
+        var emp = employeeRepository.findById(a.getEmployeeId()).orElse(null);
+        var att = attendanceRepository.findById(a.getAttendanceId()).orElse(null);
         return AdjustmentResponse.builder()
                 .adjustmentId(a.getAdjustmentId().toString())
                 .attendanceId(a.getAttendanceId().toString())
                 .employeeId(a.getEmployeeId().toString())
+                .employeeCode(emp == null ? null : emp.getEmployeeCode())
+                .employeeName(emp == null ? null : emp.getFullName())
+                .workDate(att == null ? null : att.getWorkDate())
                 .requestedCheckIn(a.getRequestedCheckIn())
                 .requestedCheckOut(a.getRequestedCheckOut())
                 .reason(a.getReason())

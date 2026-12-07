@@ -17,6 +17,8 @@ public class HrDashboardResponse {
     LocalDate to;
     List<StatusCount> attendanceByStatus;
     List<DepartmentHeadcount> headcounts;
+    List<DailyAttendancePoint> dailySeries;
+    List<ManagerDashboardResponse.LateArrival> lateArrivalsTop;
     Long pendingLeaveApprovals;
     Long pendingAdjustmentApprovals;
 
@@ -38,5 +40,16 @@ public class HrDashboardResponse {
     public static class DepartmentHeadcount {
         String departmentName;
         Long activeEmployees;
+    }
+
+    @Data
+    @Builder
+    @AllArgsConstructor
+    @NoArgsConstructor
+    @FieldDefaults(level = AccessLevel.PRIVATE)
+    public static class DailyAttendancePoint {
+        LocalDate workDate;
+        Long checkedInCount;
+        Long lateCount;
     }
 }

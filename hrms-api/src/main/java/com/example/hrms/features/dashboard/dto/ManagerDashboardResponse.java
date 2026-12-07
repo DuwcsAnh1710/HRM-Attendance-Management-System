@@ -19,6 +19,7 @@ public class ManagerDashboardResponse {
     Long pendingLeaveApprovals;
     Long pendingAdjustmentApprovals;
     List<LateArrival> lateArrivalsTop;
+    List<HrDashboardResponse.DailyAttendancePoint> dailySeries;
 
     @Data
     @Builder

@@ -11,9 +11,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -22,6 +25,7 @@ import java.util.UUID;
 public class DepartmentService {
 
     DepartmentRepository departmentRepository;
+    JdbcTemplate jdbcTemplate;
 
     public DepartmentResponse create(DepartmentRequest request) {
         if (departmentRepository.existsByDepartmentName(request.getDepartmentName()))
@@ -61,7 +65,8 @@ public class DepartmentService {
         } else {
             result = departmentRepository.findByDepartmentNameContainingIgnoreCase(keyword, pageable);
         }
-        return result.map(this::toResponse);
+        Map<UUID, Long> counts = activeCountsByDepartment();
+        return result.map(d -> toResponse(d, counts.getOrDefault(d.getDepartmentId(), 0L)));
     }
 
     public void delete(String id) {
@@ -72,13 +77,31 @@ public class DepartmentService {
         departmentRepository.save(d);
     }
 
+    private Map<UUID, Long> activeCountsByDepartment() {
+        Map<UUID, Long> counts = new HashMap<>();
+        jdbcTemplate.query(
+                "SELECT department_id::text, COUNT(*) FROM employees WHERE department_id IS NOT NULL AND status = 'ACTIVE' GROUP BY department_id",
+                rs -> {
+                    counts.put(UUID.fromString(rs.getString(1)), rs.getLong(2));
+                });
+        return counts;
+    }
+
     private DepartmentResponse toResponse(Department d) {
+        Long cnt = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM employees WHERE department_id = ?::uuid AND status = 'ACTIVE'",
+                Long.class, d.getDepartmentId().toString());
+        return toResponse(d, cnt == null ? 0L : cnt);
+    }
+
+    private DepartmentResponse toResponse(Department d, Long activeCount) {
         return DepartmentResponse.builder()
                 .departmentId(d.getDepartmentId().toString())
                 .departmentCode(d.getDepartmentCode())
                 .departmentName(d.getDepartmentName())
                 .description(d.getDescription())
                 .status(d.getStatus())
+                .activeEmployeeCount(activeCount)
                 .createdAt(d.getCreatedAt())
                 .updatedAt(d.getUpdatedAt())
                 .build();

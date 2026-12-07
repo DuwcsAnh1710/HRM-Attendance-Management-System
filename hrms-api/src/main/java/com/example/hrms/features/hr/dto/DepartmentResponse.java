@@ -16,6 +16,7 @@ public class DepartmentResponse {
     String departmentName;
     String description;
     String status;
+    Long activeEmployeeCount;
     Instant createdAt;
     Instant updatedAt;
 }

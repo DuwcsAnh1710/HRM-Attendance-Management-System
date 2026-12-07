@@ -2,10 +2,14 @@ package com.example.hrms.features.leave;
 
 import com.example.hrms.common.exception.AppException;
 import com.example.hrms.common.exception.ErrorCode;
+import com.example.hrms.features.hr.DepartmentRepository;
+import com.example.hrms.features.hr.EmployeeRepository;
 import com.example.hrms.features.leave.dto.BalanceResponse;
 import com.example.hrms.features.leave.dto.DecisionDto;
 import com.example.hrms.features.leave.dto.LeaveRequestDto;
 import com.example.hrms.features.leave.dto.LeaveRequestResponse;
+import com.example.hrms.features.rbac.EmployeeRoleRepository;
+import com.example.hrms.features.rbac.RoleRepository;
 import com.example.hrms.features.shift.EmployeeShiftAssignment;
 import com.example.hrms.features.shift.EmployeeShiftAssignmentRepository;
 import com.example.hrms.features.shift.ShiftAssignmentDayRepository;
@@ -16,16 +20,21 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Date;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -51,6 +60,11 @@ public class LeaveService {
     EmployeeShiftAssignmentRepository assignmentRepository;
     ShiftAssignmentDayRepository assignmentDayRepository;
     WorkShiftRepository workShiftRepository;
+    EmployeeRepository employeeRepository;
+    DepartmentRepository departmentRepository;
+    EmployeeRoleRepository employeeRoleRepository;
+    RoleRepository roleRepository;
+    JdbcTemplate jdbcTemplate;
 
     /**
      * Extension point for ERD 3.1 holiday calendar. Returns 0 for now — the
@@ -233,6 +247,126 @@ public class LeaveService {
                 .map(r -> toResponse(r, typeOf(r)));
     }
 
+    public Page<LeaveRequestResponse> manage(UUID actorId, String status, String keyword, int page, int size) {
+        boolean orgWide = employeeRoleRepository.findByEmployeeId(actorId).stream()
+                .map(er -> roleRepository.findById(er.getRoleId()))
+                .flatMap(java.util.Optional::stream)
+                .anyMatch(r -> "ADMIN".equals(r.getRoleCode()) || "HR".equals(r.getRoleCode()));
+
+        UUID scopedDeptId = null;
+        if (!orgWide) {
+            var actor = employeeRepository.findById(actorId)
+                    .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
+            if (actor.getDepartmentId() == null) {
+                return Page.empty(PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 200)));
+            }
+            scopedDeptId = actor.getDepartmentId();
+        }
+
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> params = new ArrayList<>();
+        if (scopedDeptId != null) {
+            where.append(" AND e.department_id = ?::uuid");
+            params.add(scopedDeptId.toString());
+        }
+        if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status.trim())) {
+            where.append(" AND lr.status = ?");
+            params.add(status.trim().toUpperCase());
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            String pattern = "%" + keyword.trim().toLowerCase() + "%";
+            where.append(" AND (LOWER(e.full_name) LIKE ? OR LOWER(e.employee_code) LIKE ? OR LOWER(lr.reason) LIKE ?)");
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
+        }
+
+        String fromSql = """
+                FROM leave_requests lr
+                JOIN employees e ON e.employee_id = lr.employee_id
+                LEFT JOIN departments d ON d.department_id = e.department_id
+                JOIN leave_types lt ON lt.leave_type_id = lr.leave_type_id
+                LEFT JOIN LATERAL (
+                    SELECT la.approver_id, app.full_name AS approver_name, la.comments, la.decided_at
+                    FROM leave_approvals la
+                    JOIN employees app ON app.employee_id = la.approver_id
+                    WHERE la.request_id = lr.request_id
+                    ORDER BY la.approval_level DESC
+                    LIMIT 1
+                ) ap ON TRUE
+                """ + where;
+
+        Long total = jdbcTemplate.queryForObject("SELECT COUNT(*) " + fromSql, Long.class, params.toArray());
+        long totalElements = total == null ? 0L : total;
+
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 200);
+        int offset = safePage * safeSize;
+
+        List<Object> rowParams = new ArrayList<>(params);
+        rowParams.add(safeSize);
+        rowParams.add(offset);
+
+        String selectSql = """
+                SELECT lr.request_id::text,
+                       lr.employee_id::text,
+                       e.employee_code,
+                       e.full_name AS employee_name,
+                       e.department_id::text,
+                       d.department_name,
+                       lr.leave_type_id::text,
+                       lt.type_code,
+                       lt.type_name,
+                       lr.start_date,
+                       lr.end_date,
+                       lr.start_period,
+                       lr.end_period,
+                       lr.total_days,
+                       lr.reason,
+                       lr.status,
+                       ap.approver_id::text,
+                       ap.approver_name,
+                       ap.comments AS decision_comment,
+                       ap.decided_at,
+                       lr.created_at,
+                       lr.updated_at
+                """ + fromSql + " ORDER BY lr.created_at DESC LIMIT ? OFFSET ?";
+
+        List<LeaveRequestResponse> items = jdbcTemplate.query(selectSql, (rs, idx) -> {
+            Date sd = rs.getDate("start_date");
+            Date ed = rs.getDate("end_date");
+            Timestamp decided = rs.getTimestamp("decided_at");
+            Timestamp created = rs.getTimestamp("created_at");
+            Timestamp updated = rs.getTimestamp("updated_at");
+            return LeaveRequestResponse.builder()
+                    .requestId(rs.getString("request_id"))
+                    .employeeId(rs.getString("employee_id"))
+                    .employeeCode(rs.getString("employee_code"))
+                    .employeeName(rs.getString("employee_name"))
+                    .departmentId(rs.getString("department_id"))
+                    .departmentName(rs.getString("department_name"))
+                    .leaveTypeId(rs.getString("leave_type_id"))
+                    .typeCode(rs.getString("type_code"))
+                    .typeName(rs.getString("type_name"))
+                    .startDate(sd == null ? null : sd.toLocalDate())
+                    .endDate(ed == null ? null : ed.toLocalDate())
+                    .startPeriod(rs.getString("start_period"))
+                    .endPeriod(rs.getString("end_period"))
+                    .totalDays(rs.getBigDecimal("total_days"))
+                    .reason(rs.getString("reason"))
+                    .status(rs.getString("status"))
+                    .approverId(rs.getString("approver_id"))
+                    .approverName(rs.getString("approver_name"))
+                    .decisionComment(rs.getString("decision_comment"))
+                    .decidedAt(decided == null ? null : decided.toInstant())
+                    .createdAt(created == null ? null : created.toInstant())
+                    .updatedAt(updated == null ? null : updated.toInstant())
+                    .build();
+        }, rowParams.toArray());
+
+        return new PageImpl<>(items, PageRequest.of(safePage, safeSize), totalElements);
+    }
+
     public BalanceResponse myBalances(UUID employeeId, int year) {
         List<LeaveBalance> balances = balanceRepository.findByEmployeeIdAndBalanceYear(employeeId, year);
         List<BalanceResponse.Entry> entries = balances.stream().map(b -> {
@@ -361,9 +495,24 @@ public class LeaveService {
     }
 
     private LeaveRequestResponse toResponse(LeaveRequest lr, LeaveType type) {
+        var emp = employeeRepository.findById(lr.getEmployeeId()).orElse(null);
+        String deptId = emp != null && emp.getDepartmentId() != null ? emp.getDepartmentId().toString() : null;
+        String deptName = emp != null && emp.getDepartmentId() != null
+                ? departmentRepository.findById(emp.getDepartmentId()).map(d -> d.getDepartmentName()).orElse(null)
+                : null;
+        var approvals = approvalRepository.findByRequestIdOrderByApprovalLevelAsc(lr.getRequestId());
+        var latestApproval = approvals.isEmpty() ? null : approvals.get(approvals.size() - 1);
+        String approverName = latestApproval == null ? null
+                : employeeRepository.findById(latestApproval.getApproverId())
+                        .map(e -> e.getFullName()).orElse(null);
+
         return LeaveRequestResponse.builder()
                 .requestId(lr.getRequestId().toString())
                 .employeeId(lr.getEmployeeId().toString())
+                .employeeCode(emp == null ? null : emp.getEmployeeCode())
+                .employeeName(emp == null ? null : emp.getFullName())
+                .departmentId(deptId)
+                .departmentName(deptName)
                 .leaveTypeId(lr.getLeaveTypeId().toString())
                 .typeCode(type == null ? null : type.getTypeCode())
                 .typeName(type == null ? null : type.getTypeName())
@@ -374,6 +523,10 @@ public class LeaveService {
                 .totalDays(lr.getTotalDays())
                 .reason(lr.getReason())
                 .status(lr.getStatus())
+                .approverId(latestApproval == null ? null : latestApproval.getApproverId().toString())
+                .approverName(approverName)
+                .decisionComment(latestApproval == null ? null : latestApproval.getComments())
+                .decidedAt(latestApproval == null ? null : latestApproval.getDecidedAt())
                 .createdAt(lr.getCreatedAt())
                 .updatedAt(lr.getUpdatedAt())
                 .build();

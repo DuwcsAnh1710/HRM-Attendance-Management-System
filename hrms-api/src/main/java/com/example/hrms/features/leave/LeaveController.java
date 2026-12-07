@@ -69,6 +69,17 @@ public class LeaveController {
                 .result(leaveService.pending(page, size)).build();
     }
 
+    @GetMapping("/leave-requests/manage")
+    @PreAuthorize("hasAuthority('LEAVE_APPROVE')")
+    public ApiResponse<Page<LeaveRequestResponse>> manage(
+            @RequestParam(defaultValue = "PENDING") String status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.<Page<LeaveRequestResponse>>builder()
+                .result(leaveService.manage(me(), status, keyword, page, size)).build();
+    }
+
     @GetMapping("/leave-balances")
     @PreAuthorize("hasAuthority('LEAVE_READ')")
     public ApiResponse<BalanceResponse> myBalances(
