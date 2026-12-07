@@ -76,6 +76,7 @@ public enum ErrorCode {
     FACE_QUALITY_FAILED(1067, "Face image quality did not meet biometric requirements"),
     LIVENESS_FAILED(1068, "Liveness verification failed"),
     MODEL_VERSION_MISMATCH(1069, "Biometric profile model version is incompatible; re-enrollment required"),
+    ROLE_NOT_FOUND(1070, "Role not found"),
     ;
 
     private int code;
