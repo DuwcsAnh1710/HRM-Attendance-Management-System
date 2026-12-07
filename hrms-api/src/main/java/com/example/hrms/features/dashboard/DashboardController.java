@@ -49,7 +49,7 @@ public class DashboardController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "10") int top) {
         return ApiResponse.<ManagerDashboardResponse>builder()
-                .result(dashboardService.managerDashboard(from, to, top)).build();
+                .result(dashboardService.managerDashboard(me(), from, to, top)).build();
     }
 
     @GetMapping("/hr")

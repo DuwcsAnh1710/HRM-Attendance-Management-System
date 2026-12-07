@@ -12,9 +12,13 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
 
 import com.example.hrms.features.attendance.AttendanceService;
+import com.example.hrms.features.hr.EmployeeRepository;
+import com.example.hrms.features.rbac.EmployeeRoleRepository;
+import com.example.hrms.features.rbac.RoleRepository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -26,6 +30,9 @@ public class DashboardService {
         LeaveRequestRepository leaveRequestRepository;
         ShiftService shiftService;
         LeaveService leaveService;
+        EmployeeRepository employeeRepository;
+        EmployeeRoleRepository employeeRoleRepository;
+        RoleRepository roleRepository;
 
         public EmployeeDashboardResponse employeeDashboard(UUID employeeId, LocalDate from, LocalDate to) {
                 var stats = dashboardRepository.employeeAttendanceStats(employeeId, from, to);
@@ -70,23 +77,37 @@ public class DashboardService {
         }
 
         public ManagerDashboardResponse managerDashboard(LocalDate from, LocalDate to, int topN) {
+                return managerDashboard(null, from, to, topN);
+        }
+
+        public ManagerDashboardResponse managerDashboard(UUID actorId, LocalDate from, LocalDate to, int topN) {
+                UUID departmentId = resolveScopedDepartment(actorId);
                 List<ManagerDashboardResponse.StatusCount> statusCounts = dashboardRepository
-                                .attendanceStatusCounts(from, to).stream()
+                                .attendanceStatusCounts(from, to, departmentId).stream()
                                 .map(r -> ManagerDashboardResponse.StatusCount.builder()
                                                 .status((String) r[0]).count((Long) r[1]).build())
                                 .toList();
-                List<ManagerDashboardResponse.LateArrival> lateTop = dashboardRepository.lateArrivalsTop(from, to, topN)
-                                .stream()
+                List<ManagerDashboardResponse.LateArrival> lateTop = dashboardRepository
+                                .lateArrivalsTop(from, to, topN, departmentId).stream()
                                 .map(r -> ManagerDashboardResponse.LateArrival.builder()
                                                 .employeeCode((String) r[0]).fullName((String) r[1])
                                                 .lateDays((Long) r[2]).build())
                                 .toList();
+                List<HrDashboardResponse.DailyAttendancePoint> dailySeries = dashboardRepository
+                                .dailyAttendanceSeries(from, to, departmentId).stream()
+                                .map(r -> HrDashboardResponse.DailyAttendancePoint.builder()
+                                                .workDate((LocalDate) r[0])
+                                                .checkedInCount((Long) r[1])
+                                                .lateCount((Long) r[2])
+                                                .build())
+                                .toList();
                 return ManagerDashboardResponse.builder()
                                 .from(from).to(to)
                                 .attendanceByStatus(statusCounts)
-                                .pendingLeaveApprovals(dashboardRepository.pendingLeaveCount())
-                                .pendingAdjustmentApprovals(dashboardRepository.pendingAdjustmentCount())
+                                .pendingLeaveApprovals(dashboardRepository.pendingLeaveCount(departmentId))
+                                .pendingAdjustmentApprovals(dashboardRepository.pendingAdjustmentCount(departmentId))
                                 .lateArrivalsTop(lateTop)
+                                .dailySeries(dailySeries)
                                 .build();
         }
 
@@ -101,12 +122,42 @@ public class DashboardService {
                                 .map(r -> HrDashboardResponse.DepartmentHeadcount.builder()
                                                 .departmentName((String) r[0]).activeEmployees((Long) r[1]).build())
                                 .toList();
+                List<HrDashboardResponse.DailyAttendancePoint> dailySeries = dashboardRepository
+                                .dailyAttendanceSeries(from, to, null).stream()
+                                .map(r -> HrDashboardResponse.DailyAttendancePoint.builder()
+                                                .workDate((LocalDate) r[0])
+                                                .checkedInCount((Long) r[1])
+                                                .lateCount((Long) r[2])
+                                                .build())
+                                .toList();
+                List<ManagerDashboardResponse.LateArrival> lateTop = dashboardRepository
+                                .lateArrivalsTop(from, to, 10, null).stream()
+                                .map(r -> ManagerDashboardResponse.LateArrival.builder()
+                                                .employeeCode((String) r[0]).fullName((String) r[1])
+                                                .lateDays((Long) r[2]).build())
+                                .toList();
                 return HrDashboardResponse.builder()
                                 .from(from).to(to)
                                 .attendanceByStatus(statusCounts)
                                 .headcounts(headcounts)
+                                .dailySeries(dailySeries)
+                                .lateArrivalsTop(lateTop)
                                 .pendingLeaveApprovals(dashboardRepository.pendingLeaveCount())
                                 .pendingAdjustmentApprovals(dashboardRepository.pendingAdjustmentCount())
                                 .build();
+        }
+
+        private UUID resolveScopedDepartment(UUID actorId) {
+                if (actorId == null)
+                        return null;
+                boolean orgWide = employeeRoleRepository.findByEmployeeId(actorId).stream()
+                                .map(er -> roleRepository.findById(er.getRoleId()))
+                                .flatMap(Optional::stream)
+                                .anyMatch(r -> "ADMIN".equals(r.getRoleCode()) || "HR".equals(r.getRoleCode()));
+                if (orgWide)
+                        return null;
+                return employeeRepository.findById(actorId)
+                                .map(e -> e.getDepartmentId())
+                                .orElse(null);
         }
 }

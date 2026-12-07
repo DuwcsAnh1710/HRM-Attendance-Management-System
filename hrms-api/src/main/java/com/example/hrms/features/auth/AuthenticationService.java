@@ -8,8 +8,10 @@ import com.example.hrms.common.response.IntrospectResponse;
 import com.example.hrms.features.auth.dto.AuthenticationResponse;
 import com.example.hrms.features.auth.dto.ChangePasswordRequest;
 import com.example.hrms.features.auth.dto.EmployeeProfileResponse;
+import com.example.hrms.features.hr.DepartmentRepository;
 import com.example.hrms.features.hr.Employee;
 import com.example.hrms.features.hr.EmployeeRepository;
+import com.example.hrms.features.hr.PositionRepository;
 import com.example.hrms.features.rbac.EmployeeRoleRepository;
 import com.example.hrms.features.rbac.PermissionRepository;
 import com.example.hrms.features.rbac.RoleRepository;
@@ -49,6 +51,8 @@ import java.util.UUID;
 public class AuthenticationService {
 
     EmployeeRepository employeeRepository;
+    DepartmentRepository departmentRepository;
+    PositionRepository positionRepository;
     EmployeeRoleRepository employeeRoleRepository;
     RoleRepository roleRepository;
     PermissionRepository permissionRepository;
@@ -162,12 +166,26 @@ public class AuthenticationService {
                 .toList();
         List<String> permissions = permissionRepository.findPermissionCodesByEmployeeId(employeeId)
                 .stream().distinct().sorted().toList();
+        String deptName = employee.getDepartmentId() == null ? null
+                : departmentRepository.findById(employee.getDepartmentId())
+                        .map(d -> d.getDepartmentName()).orElse(null);
+        String posName = employee.getPositionId() == null ? null
+                : positionRepository.findById(employee.getPositionId())
+                        .map(p -> p.getPositionName()).orElse(null);
         return EmployeeProfileResponse.builder()
                 .employeeId(employee.getEmployeeId().toString())
                 .employeeCode(employee.getEmployeeCode())
                 .fullName(employee.getFullName())
                 .email(employee.getEmail())
                 .phone(employee.getPhone())
+                .departmentId(employee.getDepartmentId() == null ? null : employee.getDepartmentId().toString())
+                .departmentName(deptName)
+                .positionId(employee.getPositionId() == null ? null : employee.getPositionId().toString())
+                .positionName(posName)
+                .dateOfBirth(employee.getDateOfBirth())
+                .gender(employee.getGender())
+                .address(employee.getAddress())
+                .hireDate(employee.getHireDate())
                 .avatarUrl(employee.getAvatarUrl())
                 .status(employee.getStatus())
                 .roles(roles)
