@@ -1,0 +1,45 @@
+:root {
+  /* Semantic colors from Figma */
+  --brand: #176650;
+  --brand-hover: #125240;
+  --brand-soft: #e6f1eb;
+  --ink: #202c29;
+  --muted: #596660;
+  --paper: #f6f7f3;
+  --white: #ffffff;
+  --line: #dce2dc;
+  --warning: #87520d;
+  --warning-soft: #fff3dd;
+  --danger: #aa3535;
+  --danger-hover: #8f2a2a;
+  --danger-soft: #fcecec;
+  --backdrop: rgba(32, 44, 41, 0.45);
+  --focus-ring: rgba(23, 102, 80, 0.3);
+
+  /* Typography */
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Spacing scale (4/8px rhythm) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Radii (flat design, no drop-shadow) */
+  --radius-xs: 3px;
+  --radius-md: 6px;
+
+  /* Layout & component dimensions */
+  --sidebar-w: 224px;
+  --topbar-h: 72px;
+  --control-h: 44px;
+  --nav-h: 40px;
+  --badge-h: 28px;
+  --content-max: 1184px;
+}

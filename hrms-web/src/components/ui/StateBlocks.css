@@ -1,0 +1,64 @@
+.state-card {
+  background-color: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.state-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.state-desc {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.banner--info {
+  background-color: var(--brand-soft);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.banner--success {
+  background-color: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--line);
+}
+
+.banner--warning {
+  background-color: var(--warning-soft);
+  color: var(--warning);
+  border-color: var(--line);
+}
+
+.banner--danger {
+  background-color: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--line);
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: var(--radius-xs);
+  background-color: var(--paper);
+  width: 100%;
+}
