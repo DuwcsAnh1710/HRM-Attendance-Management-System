@@ -5,6 +5,7 @@ import com.example.hrms.features.attendance.dto.AdjustmentRequest;
 import com.example.hrms.features.attendance.dto.AdjustmentResponse;
 import com.example.hrms.features.attendance.dto.ApprovalRequest;
 import com.example.hrms.features.attendance.dto.AttendanceStatusResponse;
+import com.example.hrms.features.attendance.dto.ManageAttendanceItemResponse;
 import com.example.hrms.features.attendance.dto.PunchRequest;
 import com.example.hrms.features.attendance.dto.PunchResponse;
 import com.example.hrms.features.shift.ShiftService;
@@ -88,6 +89,23 @@ public class AttendanceController {
     public ApiResponse<List<Attendance>> myHistory(@RequestParam String from, @RequestParam String to) {
         return ApiResponse.<List<Attendance>>builder()
                 .result(attendanceService.myHistory(me(), LocalDate.parse(from), LocalDate.parse(to))).build();
+    }
+
+    @GetMapping("/attendance/manage")
+    @PreAuthorize("hasAnyAuthority('REPORT_VIEW', 'ATTENDANCE_ADJUST_APPROVE')")
+    public ApiResponse<Page<ManageAttendanceItemResponse>> manage(
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String departmentId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String filter,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.<Page<ManageAttendanceItemResponse>>builder()
+                .result(attendanceService.manageAttendance(
+                        me(), from, to, departmentId, status, filter, keyword, page, size))
+                .build();
     }
 
     @GetMapping("/attendance/{id}")

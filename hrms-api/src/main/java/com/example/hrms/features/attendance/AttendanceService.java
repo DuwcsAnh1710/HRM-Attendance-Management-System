@@ -3,8 +3,11 @@ package com.example.hrms.features.attendance;
 import com.example.hrms.common.exception.AppException;
 import com.example.hrms.common.exception.ErrorCode;
 import com.example.hrms.features.attendance.dto.AttendanceStatusResponse;
+import com.example.hrms.features.attendance.dto.ManageAttendanceItemResponse;
 import com.example.hrms.features.attendance.dto.PunchRequest;
 import com.example.hrms.features.attendance.dto.PunchResponse;
+import com.example.hrms.features.rbac.EmployeeRoleRepository;
+import com.example.hrms.features.rbac.RoleRepository;
 import com.example.hrms.features.biometric.BiometricService;
 import com.example.hrms.features.biometric.EmployeeBiometricProfileRepository;
 import com.example.hrms.features.biometric.FaceVerificationService;
@@ -50,6 +53,7 @@ public class AttendanceService {
     public static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     AttendanceRepository attendanceRepository;
+    AttendanceManageRepository attendanceManageRepository;
     CheckinAttemptRepository attemptRepository;
     AttendanceEventRepository eventRepository;
     EmployeeShiftAssignmentRepository assignmentRepository;
@@ -61,6 +65,8 @@ public class AttendanceService {
     RegisteredDeviceRepository deviceRepository;
     EmployeeBiometricProfileRepository biometricProfileRepository;
     EmployeeRepository employeeRepository;
+    EmployeeRoleRepository employeeRoleRepository;
+    RoleRepository roleRepository;
     CheckinAttemptAuditService attemptAuditService;
     BiometricService biometricService;
     FaceVerificationService faceVerificationService;
@@ -439,6 +445,48 @@ public class AttendanceService {
         if (!a.getEmployeeId().equals(employeeId))
             throw new AppException(ErrorCode.FORBIDDEN);
         return a;
+    }
+
+    public org.springframework.data.domain.Page<ManageAttendanceItemResponse> manageAttendance(
+            UUID actorId,
+            LocalDate from,
+            LocalDate to,
+            String departmentId,
+            String status,
+            String filter,
+            String keyword,
+            int page,
+            int size) {
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        LocalDate effectiveFrom = from != null ? from : today.withDayOfMonth(1);
+        LocalDate effectiveTo = to != null ? to : today;
+        if (effectiveTo.isBefore(effectiveFrom))
+            throw new AppException(ErrorCode.INVALID_DATE_RANGE);
+
+        boolean orgWide = isOrgWideActor(actorId);
+        UUID scopedDeptId = null;
+        if (orgWide) {
+            if (departmentId != null && !departmentId.isBlank()) {
+                scopedDeptId = UUID.fromString(departmentId);
+            }
+        } else {
+            var actor = employeeRepository.findById(actorId)
+                    .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
+            if (actor.getDepartmentId() == null) {
+                return org.springframework.data.domain.Page.empty(
+                        org.springframework.data.domain.PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 200)));
+            }
+            scopedDeptId = actor.getDepartmentId();
+        }
+        return attendanceManageRepository.search(
+                effectiveFrom, effectiveTo, scopedDeptId, status, filter, keyword, page, size);
+    }
+
+    private boolean isOrgWideActor(UUID actorId) {
+        return employeeRoleRepository.findByEmployeeId(actorId).stream()
+                .map(er -> roleRepository.findById(er.getRoleId()))
+                .flatMap(Optional::stream)
+                .anyMatch(r -> "ADMIN".equals(r.getRoleCode()) || "HR".equals(r.getRoleCode()));
     }
 
     // ============ helpers ============
