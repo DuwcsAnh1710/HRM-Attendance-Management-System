@@ -15,6 +15,10 @@ import java.time.LocalDate;
 public class LeaveRequestResponse {
     String requestId;
     String employeeId;
+    String employeeCode;
+    String employeeName;
+    String departmentId;
+    String departmentName;
     String leaveTypeId;
     String typeCode;
     String typeName;
@@ -25,6 +29,10 @@ public class LeaveRequestResponse {
     BigDecimal totalDays;
     String reason;
     String status;
+    String approverId;
+    String approverName;
+    String decisionComment;
+    Instant decidedAt;
     Instant createdAt;
     Instant updatedAt;
 }
