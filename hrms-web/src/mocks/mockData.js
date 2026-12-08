@@ -6,6 +6,10 @@ export const MOCK_ROLES_PERMISSIONS = {
     'POSITION_READ', 'POSITION_WRITE',
     'EMPLOYEE_READ', 'EMPLOYEE_WRITE',
     'SHIFT_READ', 'SHIFT_WRITE',
+    'LOCATION_READ', 'LOCATION_WRITE',
+    'POLICY_READ', 'POLICY_WRITE',
+    'DEVICE_READ', 'DEVICE_WRITE',
+    'BIOMETRIC_READ', 'BIOMETRIC_WRITE',
     'ATTENDANCE_READ', 'ATTENDANCE_CHECKIN', 'ATTENDANCE_ADJUST', 'ATTENDANCE_ADJUST_APPROVE',
     'LEAVE_READ', 'LEAVE_REQUEST', 'LEAVE_APPROVE', 'LEAVE_BALANCE_MANAGE',
     'REPORT_VIEW', 'RBAC_MANAGE',
@@ -15,7 +19,9 @@ export const MOCK_ROLES_PERMISSIONS = {
     'POSITION_READ', 'POSITION_WRITE',
     'EMPLOYEE_READ', 'EMPLOYEE_WRITE',
     'SHIFT_READ',
-    'ATTENDANCE_READ', 'ATTENDANCE_CHECKIN',
+    'LOCATION_READ', 'POLICY_READ', 'DEVICE_READ',
+    'BIOMETRIC_READ', 'BIOMETRIC_WRITE',
+    'ATTENDANCE_READ', 'ATTENDANCE_CHECKIN', 'ATTENDANCE_ADJUST_APPROVE',
     'LEAVE_READ', 'LEAVE_REQUEST', 'LEAVE_APPROVE',
     'REPORT_VIEW',
   ],
@@ -28,6 +34,7 @@ export const MOCK_ROLES_PERMISSIONS = {
   ],
   EMPLOYEE: [
     'ATTENDANCE_READ', 'ATTENDANCE_CHECKIN', 'ATTENDANCE_ADJUST',
+    'DEVICE_READ', 'DEVICE_WRITE',
     'LEAVE_READ', 'LEAVE_REQUEST',
   ],
 };
@@ -374,4 +381,126 @@ export const MOCK_WEEKLY_SERIES = [
   { label: '03/12', count: 110 },
   { label: '04/12', count: 106 },
   { label: '07/12', count: 108 },
+];
+
+export const INITIAL_SHIFTS = [
+  {
+    shiftId: 'shift-1',
+    shiftCode: 'CA_HC',
+    shiftName: 'Ca hành chính',
+    startTime: '08:00:00',
+    endTime: '17:00:00',
+    breakMinutes: 60,
+    lateGraceMinutes: 10,
+    earlyLeaveGraceMinutes: 10,
+    isOvernight: false,
+    status: 'ACTIVE',
+  },
+  {
+    shiftId: 'shift-2',
+    shiftCode: 'CA_SANG',
+    shiftName: 'Ca sáng',
+    startTime: '06:00:00',
+    endTime: '14:00:00',
+    breakMinutes: 0,
+    lateGraceMinutes: 10,
+    earlyLeaveGraceMinutes: 10,
+    isOvernight: false,
+    status: 'ACTIVE',
+  },
+];
+
+export const INITIAL_SHIFT_ASSIGNMENTS = [
+  {
+    assignmentId: 'assign-1',
+    employeeId: 'emp-employee',
+    shiftId: 'shift-1',
+    shiftCode: 'CA_HC',
+    shiftName: 'Ca hành chính',
+    effectiveFrom: '2025-01-01',
+    effectiveTo: null,
+    daysOfWeek: [1, 2, 3, 4, 5],
+  },
+];
+
+export const INITIAL_WORK_LOCATIONS = [
+  {
+    locationId: 'loc-hq',
+    locationCode: 'LOC_HQ',
+    locationName: 'Trụ sở chính (TP.HCM)',
+    address: 'Quận 1, TP. Hồ Chí Minh',
+    latitude: 10.775844,
+    longitude: 106.701823,
+    status: 'ACTIVE',
+    createdAt: '2026-01-01T00:00:00Z',
+  },
+];
+
+export const INITIAL_POLICIES = [
+  {
+    policyId: 'pol-1',
+    policyCode: 'POL_DEFAULT',
+    policyName: 'Chính sách chấm công mặc định',
+    requireFace: false,
+    requireLiveness: false,
+    requireGps: true,
+    maxGpsAccuracyMeters: 100,
+    faceMatchThreshold: 0.8,
+    effectiveFrom: '2026-01-01',
+    effectiveTo: null,
+    status: 'ACTIVE',
+    locations: [
+      {
+        locationId: 'loc-hq',
+        allowedRadiusMeters: 200,
+        effectiveFrom: '2026-01-01',
+        effectiveTo: null,
+      },
+    ],
+  },
+];
+
+export const INITIAL_DEVICES = [
+  {
+    deviceId: 'dev-1',
+    employeeId: 'emp-employee',
+    employeeCode: 'NV0012',
+    employeeName: 'Lê Hoàng Nam',
+    deviceName: 'iPhone 15 Pro',
+    deviceType: 'MOBILE',
+    browserName: 'HRM Mobile',
+    operatingSystem: 'iOS 18',
+    status: 'ACTIVE',
+    registeredAt: '2026-10-01T02:00:00Z',
+    lastUsedAt: '2026-12-07T01:05:00Z',
+  },
+];
+
+export const INITIAL_BIOMETRIC_PROFILES = [
+  {
+    employeeId: 'emp-employee',
+    employeeCode: 'NV0012',
+    employeeName: 'Lê Hoàng Nam',
+    employeeStatus: 'ACTIVE',
+    consentStatus: 'GRANTED',
+    consentRecordedAt: '2026-10-01T02:00:00Z',
+    profile: {
+      profileId: 'bio-1',
+      status: 'ACTIVE',
+      modelVersion: 'sface_2021dec',
+      enrolledAt: '2026-10-01T02:02:00Z',
+      expiresAt: null,
+      revokedAt: null,
+    },
+    history: [
+      {
+        profileId: 'bio-1',
+        status: 'ACTIVE',
+        modelVersion: 'sface_2021dec',
+        enrolledAt: '2026-10-01T02:02:00Z',
+        expiresAt: null,
+        revokedAt: null,
+      },
+    ],
+  },
 ];

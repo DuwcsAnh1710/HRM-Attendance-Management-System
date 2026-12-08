@@ -1,12 +1,18 @@
-import { ApiError } from '../api/client';
+import { ApiError, triggerBlobDownload } from '../api/client';
 import { toIsoDate } from '../utils/format';
 import {
   INITIAL_ATTENDANCE_RECORDS,
+  INITIAL_BIOMETRIC_PROFILES,
   INITIAL_DEPARTMENTS,
+  INITIAL_DEVICES,
   INITIAL_EMPLOYEES,
   INITIAL_LEAVE_REQUESTS,
   INITIAL_LEAVE_TYPES,
+  INITIAL_POLICIES,
   INITIAL_POSITIONS,
+  INITIAL_SHIFTS,
+  INITIAL_SHIFT_ASSIGNMENTS,
+  INITIAL_WORK_LOCATIONS,
   MOCK_ROLES_PERMISSIONS,
   MOCK_WEEKLY_SERIES,
 } from './mockData';
@@ -19,6 +25,19 @@ let employees = clone(INITIAL_EMPLOYEES);
 let leaveTypes = clone(INITIAL_LEAVE_TYPES);
 let leaveRequests = clone(INITIAL_LEAVE_REQUESTS);
 let attendanceRecords = clone(INITIAL_ATTENDANCE_RECORDS);
+let shifts = clone(INITIAL_SHIFTS);
+let shiftAssignments = clone(INITIAL_SHIFT_ASSIGNMENTS);
+let workLocations = clone(INITIAL_WORK_LOCATIONS);
+let policies = clone(INITIAL_POLICIES);
+let devices = clone(INITIAL_DEVICES);
+let biometricEmployees = clone(INITIAL_BIOMETRIC_PROFILES);
+let rolesState = Object.entries(MOCK_ROLES_PERMISSIONS).map(([roleCode, perms]) => ({
+  roleId: `role-${roleCode.toLowerCase()}`,
+  roleCode,
+  roleName: roleCode,
+  description: `Vai trò ${roleCode}`,
+  permissions: [...perms],
+}));
 let currentUserId = localStorage.getItem('hrms_mock_user_id') || 'emp-hr';
 
 const delay = (ms = 160) => new Promise((r) => setTimeout(r, ms));
@@ -277,9 +296,14 @@ export const mockService = {
     if (departments.some((d) => d.departmentCode.toLowerCase() === payload.departmentCode.toLowerCase())) {
       throw new ApiError({ status: 400, code: 1012, message: 'Mã phòng ban hoặc tên phòng ban đã tồn tại.' });
     }
+    const mgr = payload.managerId
+      ? employees.find((e) => e.employeeId === payload.managerId)
+      : null;
     const item = {
       departmentId: `dept-${Date.now()}`,
       ...payload,
+      managerId: mgr?.employeeId || null,
+      managerName: mgr?.fullName || null,
       status: payload.status || 'ACTIVE',
     };
     departments = [item, ...departments];
@@ -292,7 +316,15 @@ export const mockService = {
     if (idx === -1) {
       throw new ApiError({ status: 400, code: 1011, message: 'Không tìm thấy phòng ban.' });
     }
-    departments[idx] = { ...departments[idx], ...payload };
+    const mgr = payload.managerId
+      ? employees.find((e) => e.employeeId === payload.managerId)
+      : null;
+    departments[idx] = {
+      ...departments[idx],
+      ...payload,
+      managerId: payload.managerId ? mgr?.employeeId || null : null,
+      managerName: payload.managerId ? mgr?.fullName || null : null,
+    };
     return clone(departments[idx]);
   },
 
@@ -614,5 +646,218 @@ export const mockService = {
       employees[idx] = { ...employees[idx], accountStatus };
     }
     return clone(employees[idx]);
+  },
+
+  async getRoles() {
+    await delay();
+    return clone(rolesState);
+  },
+
+  async updateRolePermissions(roleId, permissionCodes) {
+    await delay();
+    const idx = rolesState.findIndex((r) => r.roleId === roleId);
+    if (idx === -1) {
+      throw new ApiError({ status: 404, code: 1070, message: 'Không tìm thấy vai trò.' });
+    }
+    if (rolesState[idx].roleCode === 'ADMIN' && !permissionCodes.includes('RBAC_MANAGE')) {
+      throw new ApiError({ status: 400, code: 1089, message: 'Vai trò ADMIN bắt buộc phải giữ quyền RBAC_MANAGE.' });
+    }
+    rolesState[idx] = { ...rolesState[idx], permissions: [...permissionCodes].sort() };
+    return clone(rolesState[idx]);
+  },
+
+  async exportCsvMock(filename, header, rows) {
+    await delay(80);
+    const csv = '\uFEFF' + [header, ...rows].map((r) => r.join(',')).join('\n');
+    triggerBlobDownload(new Blob([csv], { type: 'text/csv;charset=utf-8' }), filename);
+    return filename;
+  },
+
+  async searchShifts({ keyword = '', page = 0, size = 20 }) {
+    await delay();
+    const kw = keyword.trim().toLowerCase();
+    const filtered = shifts.filter(
+      (s) => !kw || s.shiftName.toLowerCase().includes(kw) || s.shiftCode.toLowerCase().includes(kw),
+    );
+    return paginate(filtered, page, size);
+  },
+
+  async createShift(payload) {
+    await delay();
+    const item = { shiftId: `shift-${Date.now()}`, ...payload, status: 'ACTIVE' };
+    shifts = [item, ...shifts];
+    return clone(item);
+  },
+
+  async updateShift(id, payload) {
+    await delay();
+    const idx = shifts.findIndex((s) => s.shiftId === id);
+    if (idx === -1) throw new ApiError({ status: 404, code: 1017, message: 'Không tìm thấy ca làm việc.' });
+    shifts[idx] = { ...shifts[idx], ...payload };
+    return clone(shifts[idx]);
+  },
+
+  async deleteShift(id) {
+    await delay();
+    shifts = shifts.map((s) => (s.shiftId === id ? { ...s, status: 'INACTIVE' } : s));
+  },
+
+  async getShiftAssignments(employeeId) {
+    await delay();
+    return clone(shiftAssignments.filter((a) => a.employeeId === employeeId));
+  },
+
+  async assignShift(payload) {
+    await delay();
+    const sh = shifts.find((s) => s.shiftId === payload.shiftId);
+    const item = {
+      assignmentId: `assign-${Date.now()}`,
+      ...payload,
+      shiftCode: sh?.shiftCode || '',
+      shiftName: sh?.shiftName || '',
+    };
+    shiftAssignments = [item, ...shiftAssignments];
+    return clone(item);
+  },
+
+  async unassignShift(id) {
+    await delay();
+    shiftAssignments = shiftAssignments.filter((a) => a.assignmentId !== id);
+  },
+
+  async allocateLeaveBalance({ employeeId, leaveTypeId, year, days }) {
+    await delay();
+    const lt = leaveTypes.find((t) => t.leaveTypeId === leaveTypeId);
+    return {
+      employeeId,
+      year,
+      leaveTypeId,
+      typeCode: lt?.typeCode || 'ANNUAL',
+      typeName: lt?.typeName || 'Nghỉ phép năm',
+      allocatedDays: Number(days),
+      usedDays: 0,
+      remainingDays: Number(days),
+    };
+  },
+
+  async listWorkLocations({ page = 0, size = 20 }) {
+    await delay();
+    return paginate(workLocations, page, size);
+  },
+
+  async createWorkLocation(payload) {
+    await delay();
+    const item = {
+      locationId: `loc-${Date.now()}`,
+      ...payload,
+      status: payload.status || 'ACTIVE',
+      createdAt: new Date().toISOString(),
+    };
+    workLocations = [item, ...workLocations];
+    return clone(item);
+  },
+
+  async updateWorkLocation(id, payload) {
+    await delay();
+    const idx = workLocations.findIndex((l) => l.locationId === id);
+    if (idx === -1) throw new ApiError({ status: 404, code: 1032, message: 'Không tìm thấy địa điểm làm việc.' });
+    workLocations[idx] = { ...workLocations[idx], ...payload };
+    return clone(workLocations[idx]);
+  },
+
+  async deleteWorkLocation(id) {
+    await delay();
+    workLocations = workLocations.map((l) => (l.locationId === id ? { ...l, status: 'INACTIVE' } : l));
+    return clone(workLocations.find((l) => l.locationId === id));
+  },
+
+  async listPolicies({ page = 0, size = 20 }) {
+    await delay();
+    return paginate(policies, page, size);
+  },
+
+  async createPolicy(payload) {
+    await delay();
+    const item = { policyId: `pol-${Date.now()}`, ...payload, status: payload.status || 'ACTIVE' };
+    policies = [item, ...policies];
+    return clone(item);
+  },
+
+  async updatePolicy(id, payload) {
+    await delay();
+    const idx = policies.findIndex((p) => p.policyId === id);
+    if (idx === -1) throw new ApiError({ status: 404, code: 1077, message: 'Không tìm thấy chính sách chấm công.' });
+    policies[idx] = { ...policies[idx], ...payload };
+    return clone(policies[idx]);
+  },
+
+  async deletePolicy(id) {
+    await delay();
+    policies = policies.map((p) => (p.policyId === id ? { ...p, status: 'INACTIVE' } : p));
+    return clone(policies.find((p) => p.policyId === id));
+  },
+
+  async listDevices({ employeeId = '', status = '', page = 0, size = 20 }) {
+    await delay();
+    const filtered = devices.filter((d) => (!employeeId || d.employeeId === employeeId) && (!status || d.status === status));
+    return paginate(filtered, page, size);
+  },
+
+  async updateDeviceStatus(id, status) {
+    await delay();
+    const idx = devices.findIndex((d) => d.deviceId === id);
+    if (idx === -1) throw new ApiError({ status: 404, code: 1084, message: 'Không tìm thấy thiết bị đăng ký.' });
+    if (devices[idx].status === 'REVOKED') {
+      throw new ApiError({ status: 400, code: 1086, message: 'Thiết bị đã bị thu hồi, không thể kích hoạt lại.' });
+    }
+    devices[idx] = { ...devices[idx], status };
+    return clone(devices[idx]);
+  },
+
+  async revokeDevice(id) {
+    await delay();
+    devices = devices.map((d) => (d.deviceId === id ? { ...d, status: 'REVOKED' } : d));
+    return clone(devices.find((d) => d.deviceId === id));
+  },
+
+  async listBiometricEmployees({ page = 0, size = 20 }) {
+    await delay();
+    return paginate(
+      biometricEmployees.map(({ history: _h, ...summary }) => summary),
+      page,
+      size,
+    );
+  },
+
+  async getBiometricDetail(employeeId) {
+    await delay();
+    const found = biometricEmployees.find((b) => b.employeeId === employeeId);
+    if (!found) throw new ApiError({ status: 404, code: 1008, message: 'Không tìm thấy hồ sơ nhân viên.' });
+    return { employee: clone(found), profiles: clone(found.history || []) };
+  },
+
+  async revokeBiometric(employeeId) {
+    await delay();
+    const now = new Date().toISOString();
+    biometricEmployees = biometricEmployees.map((b) =>
+      b.employeeId === employeeId
+        ? {
+            ...b,
+            profile: b.profile ? { ...b.profile, status: 'REVOKED', revokedAt: now } : null,
+            history: (b.history || []).map((p) =>
+              p.status === 'ACTIVE' ? { ...p, status: 'REVOKED', revokedAt: now } : p,
+            ),
+          }
+        : b,
+    );
+    return { employeeId, affectedProfiles: 1 };
+  },
+
+  async purgeBiometric(employeeId) {
+    await delay();
+    biometricEmployees = biometricEmployees.map((b) =>
+      b.employeeId === employeeId ? { ...b, profile: null, history: [] } : b,
+    );
+    return { employeeId, affectedProfiles: 1 };
   },
 };
