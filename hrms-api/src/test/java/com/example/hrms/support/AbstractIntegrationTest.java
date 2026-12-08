@@ -8,10 +8,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import java.util.Base64;
 
 /**
- * Base for integration tests: boots the full context against a dedicated
- * PostgreSQL test database (hrms_test_db) whose schema is pre-applied via
- * src/test/resources/setup_test_db.sql (mirrors the prod recovery path).
- * Requires a running hrms-postgres container.
+ * Boots the full context against the dedicated PostgreSQL database configured
+ * by the test profile. Flyway applies the application's migrations on startup.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")

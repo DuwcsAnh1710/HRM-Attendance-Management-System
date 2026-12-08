@@ -9,6 +9,8 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -35,10 +37,9 @@ public class EmployeeController {
                         @RequestParam(required = false) String keyword,
                         @RequestParam(required = false) String departmentId,
                         @RequestParam(required = false) String status,
-                        @RequestParam(defaultValue = "0") int page,
-                        @RequestParam(defaultValue = "20") int size) {
+                        @PageableDefault(size = 20, sort = "fullName") Pageable pageable) {
                 return ApiResponse.<Page<EmployeeResponse>>builder()
-                                .result(employeeService.search(keyword, departmentId, status, page, size)).build();
+                                .result(employeeService.search(keyword, departmentId, status, pageable)).build();
         }
 
         @GetMapping("/{id}")

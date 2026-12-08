@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -25,8 +26,10 @@ import java.util.UUID;
 public class DepartmentService {
 
     DepartmentRepository departmentRepository;
+    EmployeeRepository employeeRepository;
     JdbcTemplate jdbcTemplate;
 
+    @Transactional
     public DepartmentResponse create(DepartmentRequest request) {
         if (departmentRepository.existsByDepartmentName(request.getDepartmentName()))
             throw new AppException(ErrorCode.DEPARTMENT_EXISTED);
@@ -35,6 +38,7 @@ public class DepartmentService {
                 .departmentCode(request.getDepartmentCode())
                 .departmentName(request.getDepartmentName())
                 .description(request.getDescription())
+                .manager(resolveManager(request.getManagerId()))
                 .status("ACTIVE")
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
@@ -43,15 +47,20 @@ public class DepartmentService {
         return toResponse(d);
     }
 
+    @Transactional
     public DepartmentResponse update(String id, DepartmentRequest request) {
         Department d = departmentRepository.findById(UUID.fromString(id))
                 .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_FOUND));
         d.setDepartmentName(request.getDepartmentName());
         d.setDescription(request.getDescription());
+        if (request.hasManagerId()) {
+            d.setManager(resolveManager(request.getManagerId()));
+        }
         d.setUpdatedAt(Instant.now());
         return toResponse(departmentRepository.save(d));
     }
 
+    @Transactional(readOnly = true)
     public DepartmentResponse get(String id) {
         return toResponse(departmentRepository.findById(UUID.fromString(id))
                 .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_FOUND)));
@@ -69,12 +78,26 @@ public class DepartmentService {
         return result.map(d -> toResponse(d, counts.getOrDefault(d.getDepartmentId(), 0L)));
     }
 
+    @Transactional
     public void delete(String id) {
         Department d = departmentRepository.findById(UUID.fromString(id))
                 .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_FOUND));
         d.setStatus("INACTIVE");
         d.setUpdatedAt(Instant.now());
-        departmentRepository.save(d);
+    }
+
+    private Employee resolveManager(String managerId) {
+        if (managerId == null) {
+            return null;
+        }
+        UUID id;
+        try {
+            id = UUID.fromString(managerId);
+        } catch (IllegalArgumentException ex) {
+            throw new AppException(ErrorCode.INVALID_MANAGER_ID);
+        }
+        return employeeRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
     }
 
     private Map<UUID, Long> activeCountsByDepartment() {
@@ -95,11 +118,14 @@ public class DepartmentService {
     }
 
     private DepartmentResponse toResponse(Department d, Long activeCount) {
+        Employee manager = d.getManager();
         return DepartmentResponse.builder()
                 .departmentId(d.getDepartmentId().toString())
                 .departmentCode(d.getDepartmentCode())
                 .departmentName(d.getDepartmentName())
                 .description(d.getDescription())
+                .managerId(manager == null ? null : manager.getEmployeeId().toString())
+                .managerName(manager == null ? null : manager.getFullName())
                 .status(d.getStatus())
                 .activeEmployeeCount(activeCount)
                 .createdAt(d.getCreatedAt())

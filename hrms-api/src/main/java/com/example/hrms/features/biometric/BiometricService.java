@@ -7,6 +7,7 @@ import com.example.hrms.features.biometric.dto.ConsentResponse;
 import com.example.hrms.features.biometric.dto.EnrollmentRequest;
 import com.example.hrms.features.biometric.dto.EnrollmentResponse;
 import com.example.hrms.features.biometric.dto.ProfileResponse;
+import com.example.hrms.features.hr.Employee;
 import com.example.hrms.features.hr.EmployeeRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +51,7 @@ public class BiometricService {
 
     @Transactional
     public ConsentResponse recordConsent(UUID employeeId, ConsentRequest request) {
+        lockEmployee(employeeId);
         BiometricConsent consent = BiometricConsent.builder()
                 .consentId(UUID.randomUUID())
                 .employeeId(employeeId)
@@ -68,6 +70,7 @@ public class BiometricService {
      */
     @Transactional
     public ConsentResponse withdrawConsent(UUID employeeId) {
+        lockEmployee(employeeId);
         BiometricConsent consent = BiometricConsent.builder()
                 .consentId(UUID.randomUUID())
                 .employeeId(employeeId)
@@ -80,7 +83,7 @@ public class BiometricService {
         consentRepository.save(consent);
         // revoking consent invalidates any active profile
         profileRepository.findActiveProfile(employeeId)
-                .ifPresent(p -> revokeProfile(employeeId, p.getProfileId().toString(), "consent withdrawn"));
+                .ifPresent(p -> revoke(p, employeeId, "consent withdrawn"));
         return toConsentResponse(consent);
     }
 
@@ -104,6 +107,7 @@ public class BiometricService {
      */
     @Transactional
     public EnrollmentResponse enroll(UUID employeeId, EnrollmentRequest request) {
+        lockEmployee(employeeId);
         if (!hasValidConsent(employeeId))
             throw new AppException(ErrorCode.BIOMETRIC_CONSENT_REQUIRED);
 
@@ -175,9 +179,9 @@ public class BiometricService {
             String mimeType,
             String filename,
             boolean requireLiveness) {
-        var employee = employeeRepository.findById(employeeId)
+        var employeeStatus = employeeRepository.findStatusById(employeeId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-        if (!"ACTIVE".equals(employee.getStatus())) {
+        if (!"ACTIVE".equals(employeeStatus)) {
             throw new AppException(ErrorCode.ACCOUNT_DISABLED);
         }
         if (!hasValidConsent(employeeId)) {
@@ -198,6 +202,15 @@ public class BiometricService {
                 imageBytes, normalizedMime, filename, requireLiveness, UUID.randomUUID().toString());
         if (!remote.success() || remote.embedding() == null || remote.embedding().isEmpty()) {
             throw mapEnrollFailure(remote.failureReason());
+        }
+
+        // Lock after the remote call and recheck consent before persisting the embedding.
+        var lockedEmployee = lockEmployee(employeeId);
+        if (!"ACTIVE".equals(lockedEmployee.getStatus())) {
+            throw new AppException(ErrorCode.ACCOUNT_DISABLED);
+        }
+        if (!hasValidConsent(employeeId)) {
+            throw new AppException(ErrorCode.BIOMETRIC_CONSENT_REQUIRED);
         }
 
         byte[] raw = new byte[remote.embedding().size() * 4];
@@ -279,24 +292,14 @@ public class BiometricService {
 
     @Transactional
     public void revokeProfile(UUID employeeId, String profileId, String reason) {
+        lockEmployee(employeeId);
         EmployeeBiometricProfile p = profileRepository.findById(UUID.fromString(profileId))
                 .orElseThrow(() -> new AppException(ErrorCode.BIOMETRIC_PROFILE_NOT_FOUND));
         if (!p.getEmployeeId().equals(employeeId))
             throw new AppException(ErrorCode.FORBIDDEN);
         if (!"ACTIVE".equals(p.getStatus()))
             throw new AppException(ErrorCode.BIOMETRIC_PROFILE_NOT_ACTIVE);
-        p.setStatus("REVOKED");
-        p.setRevokedAt(Instant.now());
-        profileRepository.save(p);
-        historyRepository.save(BiometricProfileHistory.builder()
-                .historyId(UUID.randomUUID())
-                .profileId(p.getProfileId())
-                .employeeId(employeeId)
-                .action("REVOKED")
-                .performedBy(employeeId)
-                .reason(reason)
-                .performedAt(Instant.now())
-                .build());
+        revoke(p, employeeId, reason);
     }
 
     /**
@@ -305,23 +308,59 @@ public class BiometricService {
      */
     @Transactional
     public void purgeProfile(UUID employeeId, String profileId) {
+        lockEmployee(employeeId);
         EmployeeBiometricProfile p = profileRepository.findById(UUID.fromString(profileId))
                 .orElseThrow(() -> new AppException(ErrorCode.BIOMETRIC_PROFILE_NOT_FOUND));
         if (!p.getEmployeeId().equals(employeeId))
             throw new AppException(ErrorCode.FORBIDDEN);
         if ("ACTIVE".equals(p.getStatus()) || "REPLACED".equals(p.getStatus()))
             throw new AppException(ErrorCode.BIOMETRIC_PROFILE_ACTIVE);
-        // tombstone: one zero byte replaces the ciphertext (unrecoverable), row kept
-        // for audit
-        p.purge();
-        profileRepository.save(p);
+        purge(p, employeeId, "purged by owner request");
+    }
+
+    @Transactional
+    public int revokeEmployeeProfile(UUID employeeId, UUID actorId, String reason) {
+        lockEmployee(employeeId);
+        var profile = profileRepository.findActiveProfile(employeeId);
+        profile.ifPresent(p -> revoke(p, actorId, reason));
+        return profile.isPresent() ? 1 : 0;
+    }
+
+    @Transactional
+    public int purgeEmployeeProfiles(UUID employeeId, UUID actorId) {
+        lockEmployee(employeeId);
+        if (profileRepository.findActiveProfile(employeeId).isPresent()) {
+            throw new AppException(ErrorCode.BIOMETRIC_PROFILE_ACTIVE);
+        }
+        var profiles = profileRepository.findByEmployeeIdAndStatusIn(employeeId, List.of("REVOKED", "EXPIRED", "REPLACED"));
+        profiles.forEach(profile -> purge(profile, actorId, "purged by administrator"));
+        return profiles.size();
+    }
+
+    private Employee lockEmployee(UUID employeeId) {
+        return employeeRepository.findByIdForUpdate(employeeId)
+                .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
+    }
+
+    private void revoke(EmployeeBiometricProfile profile, UUID actorId, String reason) {
+        profile.setStatus("REVOKED");
+        profile.setRevokedAt(Instant.now());
+        recordProfileAction(profile, actorId, "REVOKED", reason);
+    }
+
+    private void purge(EmployeeBiometricProfile profile, UUID actorId, String reason) {
+        profile.purge();
+        recordProfileAction(profile, actorId, "EXPIRED", reason);
+    }
+
+    private void recordProfileAction(EmployeeBiometricProfile profile, UUID actorId, String action, String reason) {
         historyRepository.save(BiometricProfileHistory.builder()
                 .historyId(UUID.randomUUID())
-                .profileId(p.getProfileId())
-                .employeeId(employeeId)
-                .action("EXPIRED")
-                .performedBy(employeeId)
-                .reason("purged by owner request")
+                .profileId(profile.getProfileId())
+                .employeeId(profile.getEmployeeId())
+                .action(action)
+                .performedBy(actorId)
+                .reason(reason)
                 .performedAt(Instant.now())
                 .build());
     }

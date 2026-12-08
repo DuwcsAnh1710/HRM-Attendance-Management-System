@@ -5,27 +5,42 @@ import com.example.hrms.common.exception.ErrorCode;
 import com.example.hrms.features.hr.dto.EmployeeCreationRequest;
 import com.example.hrms.features.hr.dto.EmployeeResponse;
 import com.example.hrms.features.hr.dto.EmployeeUpdateRequest;
+import com.example.hrms.features.hr.dto.NfcIdentityUpdateRequest;
+import com.example.hrms.features.hr.validation.CccdNumberValidator;
 import com.example.hrms.features.rbac.EmployeeRole;
 import com.example.hrms.features.rbac.EmployeeRoleRepository;
 import com.example.hrms.features.rbac.RoleRepository;
+import jakarta.persistence.criteria.Predicate;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class EmployeeService {
+
+    private static final String NFC_CCCD = "NFC_CCCD";
+    private static final ZoneId CCCD_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final Set<String> SORTABLE_FIELDS = Set.of("employeeId", "employeeCode", "fullName", "email",
+            "departmentId", "positionId", "status", "hireDate", "terminationDate", "createdAt", "updatedAt");
 
     EmployeeRepository employeeRepository;
     DepartmentRepository departmentRepository;
@@ -40,8 +55,11 @@ public class EmployeeService {
             throw new AppException(ErrorCode.EMPLOYEE_EXISTED);
         if (employeeRepository.existsByEmployeeCode(request.getEmployeeCode()))
             throw new AppException(ErrorCode.EMPLOYEE_EXISTED);
+        UUID employeeId = UUID.randomUUID();
+        String cccdNumber = CccdNumberValidator.normalize(request.getCccdNumber());
+        ensureCccdAvailable(cccdNumber, employeeId);
         Employee e = Employee.builder()
-                .employeeId(UUID.randomUUID())
+                .employeeId(employeeId)
                 .departmentId(parse(request.getDepartmentId()))
                 .positionId(parse(request.getPositionId()))
                 .employeeCode(request.getEmployeeCode())
@@ -49,7 +67,7 @@ public class EmployeeService {
                 .email(request.getEmail().toLowerCase())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .phone(request.getPhone())
-                .cccdNumber(request.getCccdNumber())
+                .cccdNumber(cccdNumber)
                 .dateOfBirth(request.getDateOfBirth())
                 .gender(request.getGender())
                 .address(request.getAddress())
@@ -59,7 +77,7 @@ public class EmployeeService {
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
                 .build();
-        Employee saved = employeeRepository.save(e);
+        Employee saved = employeeRepository.saveAndFlush(e);
         // default role: EMPLOYEE (new hires get base permissions automatically)
         roleRepository.findByRoleCode("EMPLOYEE").ifPresent(role -> employeeRoleRepository.save(EmployeeRole.builder()
                 .employeeId(saved.getEmployeeId())
@@ -71,8 +89,20 @@ public class EmployeeService {
 
     @Transactional
     public EmployeeResponse update(String id, EmployeeUpdateRequest request) {
-        Employee e = employeeRepository.findById(UUID.fromString(id))
+        Employee e = employeeRepository.findByIdForUpdate(UUID.fromString(id))
                 .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
+        String cccdNumber = CccdNumberValidator.normalize(request.getCccdNumber());
+        if (cccdNumber != null) {
+            ensureCccdAvailable(cccdNumber, e.getEmployeeId());
+        }
+        if (e.isIdentityVerified() && (changed(cccdNumber, e.getCccdNumber())
+                || changed(request.getFullName(), e.getFullName())
+                || changed(request.getDateOfBirth(), e.getDateOfBirth())
+                || changed(request.getGender(), e.getGender()))) {
+            e.setIdentityVerified(false);
+            e.setIdentityVerifiedAt(null);
+            e.setIdentityVerificationMethod(null);
+        }
         if (request.getDepartmentId() != null)
             e.setDepartmentId(parse(request.getDepartmentId()));
         if (request.getPositionId() != null)
@@ -83,8 +113,8 @@ public class EmployeeService {
             e.setEmail(request.getEmail().toLowerCase());
         if (request.getPhone() != null)
             e.setPhone(request.getPhone());
-        if (request.getCccdNumber() != null)
-            e.setCccdNumber(request.getCccdNumber());
+        if (cccdNumber != null)
+            e.setCccdNumber(cccdNumber);
         if (request.getDateOfBirth() != null)
             e.setDateOfBirth(request.getDateOfBirth());
         if (request.getGender() != null)
@@ -100,7 +130,87 @@ public class EmployeeService {
             e.setStatus("TERMINATED");
         }
         e.setUpdatedAt(Instant.now());
-        return toResponse(employeeRepository.save(e));
+        return toResponse(employeeRepository.saveAndFlush(e));
+    }
+
+    @Transactional
+    public EmployeeResponse updateIdentityFromNfc(UUID employeeId, NfcIdentityUpdateRequest request) {
+        if (request.cccdExpiryDate().isBefore(LocalDate.now(CCCD_ZONE))) {
+            throw new AppException(ErrorCode.CCCD_EXPIRED);
+        }
+        String gender = switch (foldVietnamese(request.gender())) {
+            case "m", "male", "nam" -> "Nam";
+            case "f", "female", "nu" -> "Nữ";
+            case "x", "other", "khac", "<" -> "Khác";
+            default -> throw new AppException(ErrorCode.INVALID_CCCD_GENDER);
+        };
+        Employee e = employeeRepository.findByIdForUpdate(employeeId)
+                .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
+        if (!"ACTIVE".equals(e.getStatus())) {
+            throw new AppException(ErrorCode.ACCOUNT_DISABLED);
+        }
+        ensureCccdAvailable(request.cccdNumber(), employeeId);
+        String currentNumber = CccdNumberValidator.normalize(e.getCccdNumber());
+        if (changed(currentNumber, request.cccdNumber())
+                || changed(e.getDateOfBirth(), request.dateOfBirth())
+                || (e.getFullName() != null && !e.getFullName().isBlank()
+                        && !foldVietnamese(e.getFullName()).equals(foldVietnamese(request.fullName())))) {
+            throw new AppException(ErrorCode.CCCD_PROFILE_MISMATCH);
+        }
+
+        // Optional chip fields may be unavailable on a rescan. Preserve the values already on file.
+        String nationality = request.nationality() == null ? e.getNationality() : request.nationality();
+        String origin = request.placeOfOrigin() == null ? e.getPlaceOfOrigin() : request.placeOfOrigin();
+        String permanentAddress = request.permanentAddress() == null ? e.getPermanentAddress() : request.permanentAddress();
+        LocalDate issueDate = request.cccdIssueDate() == null ? e.getCccdIssueDate() : request.cccdIssueDate();
+        String address = e.getAddress();
+        if ((address == null || address.isBlank()) && permanentAddress != null) {
+            address = permanentAddress;
+        }
+        if (e.isIdentityVerified() && NFC_CCCD.equals(e.getIdentityVerificationMethod())
+                && e.getIdentityVerifiedAt() != null
+                && request.cccdNumber().equals(e.getCccdNumber()) && request.fullName().equals(e.getFullName())
+                && request.dateOfBirth().equals(e.getDateOfBirth()) && gender.equals(e.getGender())
+                && request.cccdExpiryDate().equals(e.getCccdExpiryDate())
+                && Objects.equals(nationality, e.getNationality()) && Objects.equals(origin, e.getPlaceOfOrigin())
+                && Objects.equals(permanentAddress, e.getPermanentAddress())
+                && Objects.equals(issueDate, e.getCccdIssueDate()) && Objects.equals(address, e.getAddress())) {
+            return toResponse(e);
+        }
+
+        e.setCccdNumber(request.cccdNumber());
+        e.setFullName(request.fullName());
+        e.setDateOfBirth(request.dateOfBirth());
+        e.setGender(gender);
+        e.setNationality(nationality);
+        e.setPlaceOfOrigin(origin);
+        e.setPermanentAddress(permanentAddress);
+        e.setCccdIssueDate(issueDate);
+        e.setCccdExpiryDate(request.cccdExpiryDate());
+        e.setAddress(address);
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        e.setIdentityVerified(true);
+        e.setIdentityVerifiedAt(now);
+        e.setIdentityVerificationMethod(NFC_CCCD);
+        e.setUpdatedAt(now);
+        return toResponse(employeeRepository.saveAndFlush(e));
+    }
+
+    private void ensureCccdAvailable(String cccdNumber, UUID employeeId) {
+        if (cccdNumber != null && employeeRepository.isCccdAssignedToAnotherEmployee(cccdNumber, employeeId)) {
+            throw new AppException(ErrorCode.CCCD_NUMBER_IN_USE);
+        }
+    }
+
+    private boolean changed(Object supplied, Object current) {
+        return supplied != null && !supplied.equals(current);
+    }
+
+    private String foldVietnamese(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase(Locale.ROOT).replace('đ', 'd')
+                .replaceAll("(?U)\\s+", " ").strip();
     }
 
     public EmployeeResponse get(String id) {
@@ -108,20 +218,35 @@ public class EmployeeService {
                 .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND)));
     }
 
-    public Page<EmployeeResponse> search(String keyword, String departmentId, String status, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("fullName").ascending());
-        Page<Employee> result;
-        if (departmentId != null && !departmentId.isBlank()) {
-            result = employeeRepository.findByDepartmentId(UUID.fromString(departmentId), pageable);
-        } else if (status != null && !status.isBlank()) {
-            result = employeeRepository.findByStatus(status, pageable);
-        } else if (keyword != null && !keyword.isBlank()) {
-            result = employeeRepository
-                    .findByFullNameContainingIgnoreCaseOrEmailContainingIgnoreCase(keyword, keyword, pageable);
-        } else {
-            result = employeeRepository.findAll(pageable);
+    public Page<EmployeeResponse> search(String keyword, String departmentId, String status, Pageable pageable) {
+        if (pageable.getSort().stream().anyMatch(order -> !SORTABLE_FIELDS.contains(order.getProperty()))) {
+            throw new AppException(ErrorCode.INVALID_EMPLOYEE_SORT);
         }
-        return result.map(this::toResponse);
+        UUID department;
+        try {
+            department = parse(departmentId);
+        } catch (IllegalArgumentException ex) {
+            throw new AppException(ErrorCode.INVALID_DEPARTMENT_ID);
+        }
+        String pattern = keyword == null || keyword.isBlank() ? null : "%"
+                + keyword.toLowerCase(Locale.ROOT).replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        Specification<Employee> filters = (root, query, cb) -> {
+            var predicates = new ArrayList<Predicate>();
+            if (department != null) {
+                predicates.add(cb.equal(root.get("departmentId"), department));
+            }
+            if (status != null && !status.isBlank()) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (pattern != null) {
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("employeeCode")), pattern, '!'),
+                        cb.like(cb.lower(root.get("fullName")), pattern, '!'),
+                        cb.like(cb.lower(root.get("email")), pattern, '!')));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return employeeRepository.findAll(filters, pageable).map(this::toResponse);
     }
 
     @Transactional
@@ -148,6 +273,15 @@ public class EmployeeService {
                 .fullName(e.getFullName())
                 .email(e.getEmail())
                 .phone(e.getPhone())
+                .cccdNumber(e.getCccdNumber())
+                .nationality(e.getNationality())
+                .placeOfOrigin(e.getPlaceOfOrigin())
+                .permanentAddress(e.getPermanentAddress())
+                .cccdIssueDate(e.getCccdIssueDate())
+                .cccdExpiryDate(e.getCccdExpiryDate())
+                .identityVerified(e.isIdentityVerified())
+                .identityVerifiedAt(e.getIdentityVerifiedAt())
+                .identityVerificationMethod(e.getIdentityVerificationMethod())
                 .dateOfBirth(e.getDateOfBirth())
                 .gender(e.getGender())
                 .address(e.getAddress())

@@ -17,10 +17,12 @@ jobs:
           POSTGRES_USER: hrms_user
           POSTGRES_PASSWORD: hrms_test_pw
           POSTGRES_DB: hrms_test_db
+          TZ: Asia/Ho_Chi_Minh
+          POSTGRES_INITDB_ARGS: "-c timezone=Asia/Ho_Chi_Minh"
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -h localhost -U hrms_user -d hrms_test_db"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -35,22 +37,12 @@ jobs:
           distribution: "temurin"
           cache: maven
 
-      - name: Init test database schema
-        working-directory: hrms-api
-        run: |
-          export PGPASSWORD=hrms_test_pw
-          psql -h localhost -p 5432 -U hrms_user -d hrms_test_db \
-            -f src/test/resources/setup_test_db.sql
-          psql -h localhost -p 5432 -U hrms_user -d hrms_test_db \
-            -f src/test/resources/seed_test_rbac_leave.sql
-          psql -h localhost -p 5432 -U hrms_user -d hrms_test_db \
-            -f src/test/resources/seed_test_admin.sql
-
       - name: Build & test
         working-directory: hrms-api
         env:
           DB_PASSWORD: hrms_test_pw
           TZ: Asia/Ho_Chi_Minh
+          JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Ho_Chi_Minh
         run: mvn -B test
 
       - name: Print test failure summary
@@ -63,6 +55,8 @@ jobs:
           done
           echo '===== DB dump ====='
           export PGPASSWORD=hrms_test_pw
+          psql -h localhost -U hrms_user -d hrms_test_db -c \
+            "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank;" || true
           psql -h localhost -U hrms_user -d hrms_test_db -c \
             "SELECT e.email, a.shift_id, a.effective_from, a.effective_to FROM employee_shift_assignments a JOIN employees e ON e.employee_id=a.employee_id;"
           psql -h localhost -U hrms_user -d hrms_test_db -c \

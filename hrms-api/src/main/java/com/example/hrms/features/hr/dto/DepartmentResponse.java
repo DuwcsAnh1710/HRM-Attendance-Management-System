@@ -15,6 +15,8 @@ public class DepartmentResponse {
     String departmentCode;
     String departmentName;
     String description;
+    String managerId;
+    String managerName;
     String status;
     Long activeEmployeeCount;
     Instant createdAt;

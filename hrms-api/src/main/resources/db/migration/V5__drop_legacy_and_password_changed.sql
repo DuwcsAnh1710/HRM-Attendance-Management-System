@@ -1,9 +1,11 @@
 -- =====================================================================
 -- HRMS 3.0 — V5: remove transitional legacy auth tables (M1 verified),
 -- add password_changed_at for strict token revocation on password change.
--- legacy_users / user_roles were verified empty before dropping.
+-- Drop both historical role-table names before their parent.
 -- =====================================================================
 DROP TABLE IF EXISTS user_roles;
+
+DROP TABLE IF EXISTS legacy_user_roles;
 
 DROP TABLE IF EXISTS legacy_users;
 

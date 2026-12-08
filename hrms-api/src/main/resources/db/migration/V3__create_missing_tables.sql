@@ -1,46 +1,7 @@
 -- =====================================================================
--- HRMS 3.0 — V3: Create the 14 tables missing from V1, per ERD 3.0
+-- HRMS 3.0 — V3: Create the remaining tables and indexes, per ERD 3.0
 -- Data Dictionary 3.0 is the source of truth. No legacy table touched.
 -- =====================================================================
-
--- 4.11 work_locations
-CREATE TABLE IF NOT EXISTS work_locations (
-    location_id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
-    location_code VARCHAR(30) NOT NULL UNIQUE,
-    location_name VARCHAR(150) NOT NULL,
-    address TEXT,
-    latitude NUMERIC(10, 7) CHECK (latitude BETWEEN -90 AND 90),
-    longitude NUMERIC(10, 7) CHECK (
-        longitude BETWEEN -180 AND 180
-    ),
-    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (
-        status IN ('ACTIVE', 'INACTIVE')
-    ),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- 4.12 attendance_policies
-CREATE TABLE IF NOT EXISTS attendance_policies (
-    policy_id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
-    policy_code VARCHAR(50) NOT NULL UNIQUE,
-    policy_name VARCHAR(150) NOT NULL,
-    require_face BOOLEAN NOT NULL DEFAULT TRUE,
-    require_liveness BOOLEAN NOT NULL DEFAULT TRUE,
-    require_gps BOOLEAN NOT NULL DEFAULT TRUE,
-    max_gps_accuracy_meters INTEGER NOT NULL DEFAULT 100 CHECK (max_gps_accuracy_meters > 0),
-    face_match_threshold NUMERIC(6, 5) NOT NULL CHECK (
-        face_match_threshold BETWEEN 0 AND 1
-    ),
-    effective_from DATE NOT NULL,
-    effective_to DATE,
-    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (
-        status IN ('ACTIVE', 'INACTIVE')
-    ),
-    CHECK (
-        effective_to IS NULL
-        OR effective_to >= effective_from
-    )
-);
 
 -- 4.13 attendance_policy_locations
 CREATE TABLE IF NOT EXISTS attendance_policy_locations (
@@ -70,50 +31,10 @@ CREATE TABLE IF NOT EXISTS shift_assignment_days (
     PRIMARY KEY (assignment_id, day_of_week)
 );
 
--- 4.14 registered_devices
-CREATE TABLE IF NOT EXISTS registered_devices (
-    device_id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
-    employee_id UUID NOT NULL REFERENCES employees (employee_id) ON DELETE RESTRICT,
-    device_name VARCHAR(150),
-    device_type VARCHAR(30) NOT NULL CHECK (
-        device_type IN ('MOBILE', 'DESKTOP', 'TABLET')
-    ),
-    device_fingerprint_hash VARCHAR(255),
-    browser_name VARCHAR(100),
-    operating_system VARCHAR(100),
-    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (
-        status IN ('ACTIVE', 'REVOKED')
-    ),
-    registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    last_used_at TIMESTAMPTZ
-);
-
+-- 4.14 registered_devices (table created in V2)
 CREATE INDEX IF NOT EXISTS idx_devices_employee_status ON registered_devices (employee_id, status);
 
--- 4.15 employee_biometric_profiles
-CREATE TABLE IF NOT EXISTS employee_biometric_profiles (
-    profile_id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
-    employee_id UUID NOT NULL REFERENCES employees (employee_id) ON DELETE RESTRICT,
-    embedding_ciphertext BYTEA NOT NULL,
-    encryption_key_version VARCHAR(50) NOT NULL,
-    embedding_dimension INTEGER NOT NULL CHECK (embedding_dimension > 0),
-    model_version VARCHAR(100) NOT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (
-        status IN (
-            'ACTIVE',
-            'REVOKED',
-            'EXPIRED'
-        )
-    ),
-    enrolled_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    expires_at TIMESTAMPTZ,
-    revoked_at TIMESTAMPTZ,
-    CHECK (
-        expires_at IS NULL
-        OR expires_at >= enrolled_at
-    )
-);
-
+-- 4.15 employee_biometric_profiles (table created in V2)
 CREATE UNIQUE INDEX IF NOT EXISTS uk_biometric_profiles_active ON employee_biometric_profiles (employee_id)
 WHERE
     status = 'ACTIVE';

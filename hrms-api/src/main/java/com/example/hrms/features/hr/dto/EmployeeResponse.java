@@ -19,6 +19,15 @@ public class EmployeeResponse {
     String fullName;
     String email;
     String phone;
+    String cccdNumber;
+    String nationality;
+    String placeOfOrigin;
+    String permanentAddress;
+    LocalDate cccdIssueDate;
+    LocalDate cccdExpiryDate;
+    boolean identityVerified;
+    Instant identityVerifiedAt;
+    String identityVerificationMethod;
     LocalDate dateOfBirth;
     String gender;
     String address;

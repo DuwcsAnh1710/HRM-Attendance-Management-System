@@ -8,6 +8,7 @@ import com.example.hrms.features.hr.EmployeeRepository;
 import com.example.hrms.features.hr.PositionRepository;
 import com.example.hrms.features.rbac.dto.AccountRoleResponse;
 import com.example.hrms.features.rbac.dto.RoleSummaryResponse;
+import com.example.hrms.features.rbac.dto.UpdateRolePermissionsRequest;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +28,8 @@ import java.util.*;
 public class RbacService {
 
     RoleRepository roleRepository;
+    PermissionRepository permissionRepository;
+    RolePermissionRepository rolePermissionRepository;
     EmployeeRepository employeeRepository;
     DepartmentRepository departmentRepository;
     PositionRepository positionRepository;
@@ -48,14 +52,67 @@ public class RbacService {
         });
 
         return roles.stream()
-                .map(r -> RoleSummaryResponse.builder()
-                        .roleId(r.getRoleId().toString())
-                        .roleCode(r.getRoleCode())
-                        .roleName(r.getRoleName())
-                        .description(r.getDescription())
-                        .permissions(permsByRole.getOrDefault(r.getRoleId(), List.of()))
-                        .build())
+                .map(r -> toRoleSummary(r, permsByRole.getOrDefault(r.getRoleId(), List.of())))
                 .toList();
+    }
+
+    @Transactional
+    public RoleSummaryResponse updatePermissions(UUID roleId, UpdateRolePermissionsRequest request) {
+        if ((request.permissionIds() == null) == (request.permissionCodes() == null)) {
+            throw new AppException(ErrorCode.INVALID_PERMISSION_SELECTION);
+        }
+        // Serialize replacements for one role, including a role that currently has no grants.
+        Role role = roleRepository.findByIdForUpdate(roleId)
+                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND));
+        List<Permission> requested = resolvePermissions(request);
+        List<String> codes = requested.stream().map(Permission::getPermissionCode).sorted().toList();
+        if ("ADMIN".equals(role.getRoleCode()) && !codes.contains("RBAC_MANAGE")) {
+            throw new AppException(ErrorCode.ADMIN_RBAC_REQUIRED);
+        }
+
+        Set<UUID> existingIds = rolePermissionRepository.findByRoleId(roleId).stream()
+                .map(RolePermission::getPermissionId).collect(Collectors.toSet());
+        Set<UUID> requestedIds = requested.stream().map(Permission::getPermissionId).collect(Collectors.toSet());
+        var removals = existingIds.stream().filter(id -> !requestedIds.contains(id))
+                .map(id -> new Object[] {roleId, id}).toList();
+        var additions = requestedIds.stream().filter(id -> !existingIds.contains(id))
+                .map(id -> new Object[] {roleId, id}).toList();
+        if (!removals.isEmpty()) {
+            jdbcTemplate.batchUpdate("DELETE FROM role_permissions WHERE role_id = ? AND permission_id = ?", removals);
+        }
+        if (!additions.isEmpty()) {
+            jdbcTemplate.batchUpdate("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)", additions);
+        }
+        return toRoleSummary(role, codes);
+    }
+
+    private List<Permission> resolvePermissions(UpdateRolePermissionsRequest request) {
+        List<Permission> resolved;
+        int expected;
+        if (request.permissionIds() != null) {
+            var ids = Set.copyOf(request.permissionIds());
+            expected = ids.size();
+            resolved = ids.isEmpty() ? List.of() : permissionRepository.findAllById(ids);
+        } else {
+            var codes = request.permissionCodes().stream()
+                    .map(code -> code.strip().toUpperCase(Locale.ROOT)).collect(Collectors.toSet());
+            expected = codes.size();
+            resolved = codes.isEmpty() ? List.of() : permissionRepository.findByPermissionCodeIn(codes);
+        }
+        if (resolved.size() != expected) {
+            throw new AppException(ErrorCode.PERMISSION_NOT_FOUND);
+        }
+        return resolved;
+    }
+
+    private RoleSummaryResponse toRoleSummary(Role role, List<String> codes) {
+        return RoleSummaryResponse.builder()
+                .roleId(role.getRoleId().toString())
+                .roleCode(role.getRoleCode())
+                .roleName(role.getRoleName())
+                .description(role.getDescription())
+                .permissions(codes)
+                .build();
     }
 
     public Page<AccountRoleResponse> listAccounts(String keyword, String roleCode, String status, int page, int size) {

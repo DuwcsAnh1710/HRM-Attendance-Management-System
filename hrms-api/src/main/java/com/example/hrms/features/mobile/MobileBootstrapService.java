@@ -17,7 +17,6 @@ import com.example.hrms.features.hr.PositionRepository;
 import com.example.hrms.features.location.AttendancePolicy;
 import com.example.hrms.features.location.AttendancePolicyLocationRepository;
 import com.example.hrms.features.location.AttendancePolicyRepository;
-import com.example.hrms.features.location.WorkLocationRepository;
 import com.example.hrms.features.mobile.dto.MobileBootstrapResponse;
 import com.example.hrms.features.mobile.dto.MobileBootstrapResponse.*;
 import com.example.hrms.features.rbac.EmployeeRoleRepository;
@@ -46,7 +45,6 @@ public class MobileBootstrapService {
     PermissionRepository permissionRepository;
     AttendancePolicyRepository policyRepository;
     AttendancePolicyLocationRepository policyLocationRepository;
-    WorkLocationRepository workLocationRepository;
     BiometricConsentRepository consentRepository;
     EmployeeBiometricProfileRepository biometricProfileRepository;
     FaceVerificationService faceVerificationService;
@@ -83,6 +81,15 @@ public class MobileBootstrapService {
                 .fullName(employee.getFullName())
                 .email(employee.getEmail())
                 .phone(employee.getPhone())
+                .cccdNumber(employee.getCccdNumber())
+                .nationality(employee.getNationality())
+                .placeOfOrigin(employee.getPlaceOfOrigin())
+                .permanentAddress(employee.getPermanentAddress())
+                .cccdIssueDate(employee.getCccdIssueDate())
+                .cccdExpiryDate(employee.getCccdExpiryDate())
+                .identityVerified(employee.isIdentityVerified())
+                .identityVerifiedAt(employee.getIdentityVerifiedAt())
+                .identityVerificationMethod(employee.getIdentityVerificationMethod())
                 .avatarUrl(employee.getAvatarUrl())
                 .status(employee.getStatus())
                 .departmentName(departmentName)
@@ -99,7 +106,7 @@ public class MobileBootstrapService {
 
         LocalDate today = LocalDate.now(AttendanceService.BUSINESS_ZONE);
         PolicyInfo policyInfo = policyRepository.findActiveByDate(today)
-                .map(this::toPolicyInfo)
+                .map(policy -> toPolicyInfo(policy, today))
                 .orElse(null);
 
         List<BiometricConsent> consents = consentRepository.findByEmployeeIdOrderByRecordedAtDesc(employeeId);
@@ -131,17 +138,15 @@ public class MobileBootstrapService {
                 .build();
     }
 
-    private PolicyInfo toPolicyInfo(AttendancePolicy policy) {
-        List<LocationInfo> locations = policyLocationRepository.findByPolicyId(policy.getPolicyId()).stream()
-                .map(pl -> workLocationRepository.findById(pl.getLocationId())
-                        .map(loc -> LocationInfo.builder()
-                                .locationId(loc.getLocationId().toString())
-                                .locationName(loc.getLocationName())
-                                .latitude(loc.getLatitude())
-                                .longitude(loc.getLongitude())
-                                .allowedRadiusMeters(pl.getAllowedRadiusMeters())
-                                .build()))
-                .flatMap(Optional::stream)
+    private PolicyInfo toPolicyInfo(AttendancePolicy policy, LocalDate date) {
+        List<LocationInfo> locations = policyLocationRepository.findActiveGeofences(policy.getPolicyId(), date).stream()
+                .map(location -> LocationInfo.builder()
+                        .locationId(location.getLocationId().toString())
+                        .locationName(location.getLocationName())
+                        .latitude(location.getLatitude())
+                        .longitude(location.getLongitude())
+                        .allowedRadiusMeters(location.getAllowedRadiusMeters())
+                        .build())
                 .toList();
 
         return PolicyInfo.builder()

@@ -16,7 +16,7 @@ Tài liệu này tổng hợp kết quả kiểm tra trực tiếp source code `
    - **Phát hiện quan trọng 3 (Kiểm tra trạng thái nhân viên):** `AuthenticationService.authenticate()` kiểm tra `"ACTIVE".equals(employee.getStatus())`, nhưng `SecurityConfig.jwtDecoder` và `AttendanceService.punch()` **không** kiểm tra lại `employees.status == 'ACTIVE'` trên từng request.
 2. **RBAC:**
    - `@EnableMethodSecurity` bật `@PreAuthorize("hasAuthority('...')")`.
-   - Role `EMPLOYEE` (theo `V4` & `seed_test_rbac_leave.sql`) được cấp: `ATTENDANCE_CHECKIN`, `ATTENDANCE_ADJUST`, `ATTENDANCE_READ`, `LEAVE_REQUEST`, `LEAVE_READ`, `BIOMETRIC_READ`, `BIOMETRIC_WRITE`, `DEVICE_WRITE`.
+   - Role `EMPLOYEE` (theo migration Flyway `V4`) được cấp `ATTENDANCE_CHECKIN`, `ATTENDANCE_ADJUST`, `ATTENDANCE_READ`, `LEAVE_REQUEST`, `LEAVE_READ`, `BIOMETRIC_READ`, `BIOMETRIC_WRITE`, `DEVICE_WRITE`.
 3. **Biometric & Face Verification (M5.1):**
    - Mã hóa AES-256-GCM (`BiometricCryptoService`) và quản lý consent/profile lifecycle (`BiometricService`) **đã hoạt động** (có unit test & integration test).
    - **Tuy nhiên:** `FaceVerificationPlaceholder` luôn trả về `Status.NOT_IMPLEMENTED`. Đồng thời, cả `POST /api/biometric/enroll` và `POST /api/attendance/check-in|check-out` hiện đang nhận **`embeddingBase64` từ client**, **chưa** nhận ảnh từ Mobile App và **chưa** gọi Python Face Service (M5.2).

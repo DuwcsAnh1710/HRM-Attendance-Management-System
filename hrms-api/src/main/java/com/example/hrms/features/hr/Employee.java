@@ -6,12 +6,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
+@DynamicUpdate
 @Table(name = "employees")
 @Getter
 @Setter
@@ -47,6 +49,30 @@ public class Employee {
 
     @Column(name = "cccd_number", length = 20)
     String cccdNumber;
+
+    @Column(length = 100)
+    String nationality;
+
+    @Column(name = "place_of_origin", length = 255)
+    String placeOfOrigin;
+
+    @Column(name = "permanent_address", length = 500)
+    String permanentAddress;
+
+    @Column(name = "cccd_issue_date")
+    LocalDate cccdIssueDate;
+
+    @Column(name = "cccd_expiry_date")
+    LocalDate cccdExpiryDate;
+
+    @Column(name = "identity_verified", nullable = false)
+    boolean identityVerified;
+
+    @Column(name = "identity_verified_at")
+    Instant identityVerifiedAt;
+
+    @Column(name = "identity_verification_method", length = 30)
+    String identityVerificationMethod;
 
     @Column(name = "date_of_birth")
     LocalDate dateOfBirth;

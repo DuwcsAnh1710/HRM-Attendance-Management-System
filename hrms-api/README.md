@@ -7,7 +7,7 @@ Backend cho hệ thống quản lý nhân sự & chấm công theo **HRMS Physic
 - Java 21 / Spring Boot 4
 - Spring Data JPA / Spring Security (JWT + RBAC theo permission code)
 - PostgreSQL 18 (Docker: `hrms-postgres`)
-- Flyway migrations (V1–V8, `ddl-auto=validate`)
+- Flyway migrations (V1–V14, `ddl-auto=validate`)
 - springdoc-openapi (Swagger UI, bearer JWT)
 
 ## Setup
@@ -44,8 +44,23 @@ Context path: `/api` — Swagger: `http://localhost:8080/api/swagger-ui.html`
 
 ## Database / Flyway
 
-- `ddl-auto=validate` — Hibernate chỉ validate; mọi thay đổi schema qua Flyway (V1–V8).
+- `ddl-auto=validate` — Hibernate chỉ validate; mọi thay đổi schema qua Flyway (V1–V14).
 - Backup trước mỗi migration phase trong `backups/` (pg_dump custom format).
+
+### Chạy test cục bộ
+
+Tạo một database PostgreSQL trống dành riêng cho test. Profile `test` mặc định dùng
+`hrms_test_db` trên cổng 5432. Nếu database test cũ từng được dựng thủ công,
+hãy dùng database mới và đặt `TEST_DB_URL` trỏ đến database đó.
+
+```powershell
+$env:TEST_DB_URL = 'jdbc:postgresql://localhost:5432/hrms_test_flyway'
+$env:JAVA_TOOL_OPTIONS = '-Duser.timezone=Asia/Ho_Chi_Minh'
+.\mvnw.cmd -B test
+```
+
+Flyway tạo schema và seed admin test cùng cấu hình chấm công từ V4 và V6.
+Đặt `DB_USERNAME` và `DB_PASSWORD` nếu thông tin kết nối khác cấu hình cục bộ.
 
 ## Secrets
 

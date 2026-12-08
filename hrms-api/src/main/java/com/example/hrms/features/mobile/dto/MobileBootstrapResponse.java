@@ -4,6 +4,8 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 @Data
@@ -30,6 +32,15 @@ public class MobileBootstrapResponse {
         String fullName;
         String email;
         String phone;
+        String cccdNumber;
+        String nationality;
+        String placeOfOrigin;
+        String permanentAddress;
+        LocalDate cccdIssueDate;
+        LocalDate cccdExpiryDate;
+        boolean identityVerified;
+        Instant identityVerifiedAt;
+        String identityVerificationMethod;
         String avatarUrl;
         String status;
         String departmentName;

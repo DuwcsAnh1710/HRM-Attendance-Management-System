@@ -15,8 +15,6 @@ import com.example.hrms.features.biometric.RegisteredDeviceRepository;
 import com.example.hrms.features.hr.EmployeeRepository;
 import com.example.hrms.features.location.AttendancePolicyLocationRepository;
 import com.example.hrms.features.location.AttendancePolicyRepository;
-import com.example.hrms.features.location.WorkLocation;
-import com.example.hrms.features.location.WorkLocationRepository;
 import com.example.hrms.features.shift.EmployeeShiftAssignment;
 import com.example.hrms.features.shift.EmployeeShiftAssignmentRepository;
 import com.example.hrms.features.shift.ShiftAssignmentDayRepository;
@@ -36,6 +34,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,7 +60,6 @@ public class AttendanceService {
     WorkShiftRepository workShiftRepository;
     AttendancePolicyRepository policyRepository;
     AttendancePolicyLocationRepository policyLocationRepository;
-    WorkLocationRepository workLocationRepository;
     RegisteredDeviceRepository deviceRepository;
     EmployeeBiometricProfileRepository biometricProfileRepository;
     EmployeeRepository employeeRepository;
@@ -110,12 +108,11 @@ public class AttendanceService {
         var policy = policyRepository.findActiveByDate(today).orElse(null);
         String locationName = null;
         Integer radius = null;
-        if (policy != null && !policyLocationRepository.findByPolicyId(policy.getPolicyId()).isEmpty()) {
-            UUID locId = policyLocationRepository.findByPolicyId(policy.getPolicyId()).get(0).getLocationId();
-            var loc = workLocationRepository.findById(locId);
-            if (loc.isPresent()) {
-                locationName = loc.get().getLocationName();
-                radius = policyLocationRepository.findByPolicyId(policy.getPolicyId()).get(0).getAllowedRadiusMeters();
+        if (policy != null) {
+            var geofences = policyLocationRepository.findActiveGeofences(policy.getPolicyId(), today);
+            if (!geofences.isEmpty()) {
+                locationName = geofences.getFirst().getLocationName();
+                radius = geofences.getFirst().getAllowedRadiusMeters();
             }
         }
 
@@ -217,7 +214,7 @@ public class AttendanceService {
                 attemptAuditService.recordFailure(attempt);
                 throw new AppException(ErrorCode.GPS_ACCURACY_EXCEEDED);
             }
-            var policyLocations = policyLocationRepository.findByPolicyId(policy.getPolicyId());
+            var policyLocations = policyLocationRepository.findActiveGeofences(policy.getPolicyId(), today);
             if (policyLocations.isEmpty()) {
                 attempt.setGpsStatus("UNAVAILABLE");
                 attempt.setResultStatus("FAILED");
@@ -225,17 +222,16 @@ public class AttendanceService {
                 attemptAuditService.recordFailure(attempt);
                 throw new AppException(ErrorCode.NO_GEOFENCE);
             }
-            var pl = policyLocations.get(0);
-            WorkLocation location = workLocationRepository.findById(pl.getLocationId())
-                    .orElseThrow(() -> new AppException(ErrorCode.LOCATION_NOT_FOUND));
-            attempt.setLocationId(location.getLocationId());
+            var closest = policyLocations.stream()
+                    .map(location -> new GeofenceDistance(location, haversineMeters(
+                            request.getLatitude().doubleValue(), request.getLongitude().doubleValue(),
+                            location.getLatitude().doubleValue(), location.getLongitude().doubleValue())))
+                    .min(Comparator.comparing(GeofenceDistance::outside).thenComparingDouble(GeofenceDistance::meters))
+                    .orElseThrow();
+            attempt.setLocationId(closest.location().getLocationId());
+            attempt.setDistanceFromLocationMeters(BigDecimal.valueOf(closest.meters()));
 
-            double distance = haversineMeters(
-                    request.getLatitude().doubleValue(), request.getLongitude().doubleValue(),
-                    location.getLatitude().doubleValue(), location.getLongitude().doubleValue());
-            attempt.setDistanceFromLocationMeters(BigDecimal.valueOf(distance));
-
-            if (distance > pl.getAllowedRadiusMeters()) {
+            if (closest.outside()) {
                 attempt.setGpsStatus("FAILED");
                 attempt.setResultStatus("FAILED");
                 attempt.setFailureReason("OUTSIDE_GEOFENCE");
@@ -289,6 +285,12 @@ public class AttendanceService {
                                         : "PASSED")
                         : "NOT_RUN");
             } else {
+                if (policy.getRequireLiveness()) {
+                    attempt.setResultStatus("FAILED");
+                    attempt.setFailureReason("FACE_IMAGE_INVALID");
+                    attemptAuditService.recordFailure(attempt);
+                    throw new AppException(ErrorCode.FACE_IMAGE_INVALID);
+                }
                 if (faceEmbedding == null || faceEmbedding.length == 0) {
                     attempt.setResultStatus("FAILED");
                     attempt.setFailureReason("FACE_EMBEDDING_REQUIRED");
@@ -301,12 +303,17 @@ public class AttendanceService {
             }
 
             attempt.setVerificationMethod("FACE");
-            if (result.score() != null) {
+            if (result.score() != null && result.score() >= 0 && result.score() <= 1) {
                 attempt.setFaceMatchScore(BigDecimal.valueOf(result.score()));
             }
-            switch (result.status()) {
-                case MATCH -> {
-                    /* continue */ }
+            var verificationStatus = result.status();
+            if (verificationStatus == FaceVerificationService.Status.MATCH
+                    && (result.score() == null || !Float.isFinite(result.score())
+                            || result.score() < policy.getFaceMatchThreshold().floatValue())) {
+                verificationStatus = FaceVerificationService.Status.NO_MATCH;
+            }
+            switch (verificationStatus) {
+                case MATCH -> { }
                 case NO_MATCH -> {
                     attempt.setResultStatus("FAILED");
                     attempt.setFailureReason("FACE_NO_MATCH");
@@ -526,6 +533,12 @@ public class AttendanceService {
         return (int) Duration.between(a.getFirstCheckIn(), a.getLastCheckOut()).toMinutes();
     }
 
+    private record GeofenceDistance(AttendancePolicyLocationRepository.Geofence location, double meters) {
+        boolean outside() {
+            return meters > location.getAllowedRadiusMeters();
+        }
+    }
+
     private double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
         double R = 6371000.0;
         double dLat = Math.toRadians(lat2 - lat1);
@@ -533,7 +546,7 @@ public class AttendanceService {
         double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
                 + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
                         * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        return 2 * R * Math.asin(Math.sqrt(a));
+        return 2 * R * Math.asin(Math.sqrt(Math.min(1, a)));
     }
 
     private PunchResponse toResponse(CheckinAttempt attempt, Attendance attendance, Instant now) {

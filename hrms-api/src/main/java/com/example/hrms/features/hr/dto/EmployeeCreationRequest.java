@@ -1,5 +1,6 @@
 package com.example.hrms.features.hr.dto;
 
+import com.example.hrms.features.hr.validation.CccdNumber;
 import jakarta.validation.constraints.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -35,7 +36,7 @@ public class EmployeeCreationRequest {
     @Size(max = 30)
     String phone;
 
-    @Size(max = 20)
+    @CccdNumber
     String cccdNumber;
 
     LocalDate dateOfBirth;

@@ -2,10 +2,15 @@ package com.example.hrms.common.exception;
 
 import com.example.hrms.common.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @ControllerAdvice
 @Slf4j
@@ -25,13 +30,34 @@ public class GlobalExceptionHandler {
         org.springframework.http.HttpStatus status = switch (errorCode) {
             case UNAUTHENTICATED -> org.springframework.http.HttpStatus.UNAUTHORIZED;
             case FORBIDDEN -> org.springframework.http.HttpStatus.FORBIDDEN;
-            case USER_NOT_EXISTED, EMPLOYEE_NOT_FOUND -> org.springframework.http.HttpStatus.NOT_FOUND;
+            case USER_NOT_EXISTED, EMPLOYEE_NOT_FOUND, LOCATION_NOT_FOUND, POLICY_NOT_FOUND, DEVICE_NOT_FOUND ->
+                org.springframework.http.HttpStatus.NOT_FOUND;
+            case DEVICE_ALREADY_REVOKED, CCCD_NUMBER_IN_USE, CCCD_PROFILE_MISMATCH ->
+                org.springframework.http.HttpStatus.CONFLICT;
             default -> org.springframework.http.HttpStatus.BAD_REQUEST;
         };
         ApiResponse apiResponse = new ApiResponse();
         apiResponse.setCode(errorCode.getCode());
         apiResponse.setMessage(errorCode.getMessage());
         return ResponseEntity.status(status).body(apiResponse);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse> handlingDataIntegrity(DataIntegrityViolationException ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation
+                    && "23505".equals(violation.getSQLState())
+                    && "employees_cccd_number_key".equals(violation.getConstraintName())) {
+                return handlingAppException(new AppException(ErrorCode.CCCD_NUMBER_IN_USE));
+            }
+        }
+        return handlingException(ex);
+    }
+
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class,
+            HttpMessageNotReadableException.class})
+    public ResponseEntity<ApiResponse> handlingInvalidRequest(Exception ex) {
+        return handlingAppException(new AppException(ErrorCode.INVALID_REQUEST));
     }
 
     @ExceptionHandler(org.springframework.security.authorization.AuthorizationDeniedException.class)
