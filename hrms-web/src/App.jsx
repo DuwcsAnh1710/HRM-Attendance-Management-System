@@ -6,12 +6,16 @@ import { RequireAuth, RequirePermission } from './auth/RouteGuard';
 import { AppLayout } from './components/layout/AppLayout';
 import { AccountsPage } from './pages/AccountsPage';
 import { AttendanceManagePage } from './pages/AttendanceManagePage';
+import { AttendancePoliciesPage } from './pages/AttendancePoliciesPage';
+import { BiometricsPage } from './pages/BiometricsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DepartmentsPage } from './pages/DepartmentsPage';
+import { DevicesPage } from './pages/DevicesPage';
 import { EmployeeDetailPage } from './pages/EmployeeDetailPage';
 import { EmployeeFormPage } from './pages/EmployeeFormPage';
 import { EmployeesPage } from './pages/EmployeesPage';
 import { LeaveApprovalPage } from './pages/LeaveApprovalPage';
+import { LeaveBalancesPage } from './pages/LeaveBalancesPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyAttendancePage } from './pages/MyAttendancePage';
 import { MyLeavePage } from './pages/MyLeavePage';
@@ -19,7 +23,9 @@ import { PermissionsPage } from './pages/PermissionsPage';
 import { PersonalDashboardPage } from './pages/PersonalDashboardPage';
 import { PositionsPage } from './pages/PositionsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { ShiftsPage } from './pages/ShiftsPage';
 import { ExpiredPage, ForbiddenPage, NotFoundPage } from './pages/SystemPages';
+import { WorkLocationsPage } from './pages/WorkLocationsPage';
 
 function HomeRedirect() {
   const { isAuthenticated, loading, defaultHomeRoute } = useAuth();
@@ -131,6 +137,66 @@ function AppRoutes() {
                 <LeaveApprovalPage />
               </RequirePermission>
             }
+          />
+          <Route
+            path="/shifts"
+            element={
+              <RequirePermission permissions={['SHIFT_READ', 'SHIFT_WRITE']}>
+                <ShiftsPage initialTab="shifts" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/shift-assignments"
+            element={
+              <RequirePermission permissions={['SHIFT_READ', 'SHIFT_WRITE']}>
+                <ShiftsPage initialTab="assignments" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/leave-balances"
+            element={
+              <RequirePermission permissions={['LEAVE_BALANCE_MANAGE']}>
+                <LeaveBalancesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/work-locations"
+            element={
+              <RequirePermission permissions={['LOCATION_READ', 'LOCATION_WRITE']}>
+                <WorkLocationsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/attendance-policies"
+            element={
+              <RequirePermission permissions={['POLICY_READ', 'POLICY_WRITE']}>
+                <AttendancePoliciesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/devices"
+            element={
+              <RequirePermission permissions={['DEVICE_READ', 'DEVICE_WRITE']}>
+                <DevicesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/biometrics"
+            element={
+              <RequirePermission roles={['ADMIN', 'HR']} permissions={['BIOMETRIC_READ', 'BIOMETRIC_WRITE']}>
+                <BiometricsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/biometric/employees"
+            element={<Navigate to="/biometrics" replace />}
           />
           <Route
             path="/accounts"
