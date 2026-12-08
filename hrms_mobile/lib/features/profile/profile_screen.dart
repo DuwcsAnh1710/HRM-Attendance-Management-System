@@ -55,6 +55,27 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.nfc),
+                    title: const Text('Cập nhật CCCD qua NFC'),
+                    subtitle: Text(emp.cccdNumber == null
+                        ? 'Số CCCD chưa có trong hồ sơ'
+                        : 'CCCD ••••${emp.cccdNumber!.length >= 4 ? emp.cccdNumber!.substring(emp.cccdNumber!.length - 4) : ''}'),
+                    trailing: Chip(
+                      label: Text(emp.identityVerified ? 'Đã xác thực NFC' : 'Chưa xác thực'),
+                    ),
+                    onTap: () async {
+                      final updated = await context.push<bool>(AppRoutes.cccdScan);
+                      if (updated == true && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Đã cập nhật thông tin CCCD.')),
+                        );
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
                 if (bio != null)
                   Card(
                     child: ListTile(

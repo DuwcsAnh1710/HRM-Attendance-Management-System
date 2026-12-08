@@ -8,6 +8,7 @@ import '../../features/dashboard/home_shell_screen.dart';
 import '../../features/login/login_screen.dart';
 import '../../features/login/splash_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/profile/cccd_scan_screen.dart';
 import '../auth/session_provider.dart';
 
 class AppRoutes {
@@ -17,6 +18,7 @@ class AppRoutes {
   static const login = '/login';
   static const dashboard = '/dashboard';
   static const profile = '/profile';
+  static const cccdScan = '/profile/nfc-cccd';
   static const punch = '/punch';
   static const biometric = '/biometric';
   static const faceCapture = '/biometric/capture';
@@ -62,6 +64,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.profile,
         builder: (_, __) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.cccdScan,
+        builder: (_, __) => const CccdScanScreen(),
       ),
       GoRoute(
         path: AppRoutes.punch,

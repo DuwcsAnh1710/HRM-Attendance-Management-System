@@ -33,6 +33,15 @@ class EmployeeInfo {
   final String fullName;
   final String email;
   final String? phone;
+  final String? cccdNumber;
+  final String? nationality;
+  final String? placeOfOrigin;
+  final String? permanentAddress;
+  final String? cccdIssueDate;
+  final String? cccdExpiryDate;
+  final bool identityVerified;
+  final String? identityVerifiedAt;
+  final String? identityVerificationMethod;
   final String? avatarUrl;
   final String status;
   final String? departmentName;
@@ -46,6 +55,15 @@ class EmployeeInfo {
     required this.fullName,
     required this.email,
     this.phone,
+    this.cccdNumber,
+    this.nationality,
+    this.placeOfOrigin,
+    this.permanentAddress,
+    this.cccdIssueDate,
+    this.cccdExpiryDate,
+    this.identityVerified = false,
+    this.identityVerifiedAt,
+    this.identityVerificationMethod,
     this.avatarUrl,
     required this.status,
     this.departmentName,
@@ -61,6 +79,15 @@ class EmployeeInfo {
       fullName: json['fullName'] as String,
       email: json['email'] as String,
       phone: json['phone'] as String?,
+      cccdNumber: json['cccdNumber'] as String?,
+      nationality: json['nationality'] as String?,
+      placeOfOrigin: json['placeOfOrigin'] as String?,
+      permanentAddress: json['permanentAddress'] as String?,
+      cccdIssueDate: json['cccdIssueDate'] as String?,
+      cccdExpiryDate: json['cccdExpiryDate'] as String?,
+      identityVerified: json['identityVerified'] as bool? ?? false,
+      identityVerifiedAt: json['identityVerifiedAt'] as String?,
+      identityVerificationMethod: json['identityVerificationMethod'] as String?,
       avatarUrl: json['avatarUrl'] as String?,
       status: json['status'] as String,
       departmentName: json['departmentName'] as String?,

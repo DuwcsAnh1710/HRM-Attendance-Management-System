@@ -7,6 +7,7 @@ class ApiEndpoints {
   static const String logout = '/auth/log-out';
   static const String me = '/auth/me';
   static const String changePassword = '/auth/change-password';
+  static const String nfcIdentity = '/me/identity/nfc';
 
   // Mobile Bootstrap (Phase 1)
   static const String mobileBootstrap = '/mobile/bootstrap';
