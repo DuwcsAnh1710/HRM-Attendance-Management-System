@@ -5,11 +5,10 @@ import { departmentApi, employeeApi } from '../api/services';
 import { useAuth } from '../auth/useAuth';
 import { StatusBadge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { Input, Textarea } from '../components/ui/FormControls';
+import { Input, Select, Textarea } from '../components/ui/FormControls';
 import { Modal } from '../components/ui/Modal';
 import { Banner, EmptyState, ErrorState, LoadingState } from '../components/ui/StateBlocks';
 import { Table } from '../components/ui/Table';
-import { USE_MOCK } from '../config/env';
 
 export function DepartmentsPage() {
   const { hasPermission } = useAuth();
@@ -23,6 +22,7 @@ export function DepartmentsPage() {
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [empCounts, setEmpCounts] = useState({});
+  const [employees, setEmployees] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -30,7 +30,12 @@ export function DepartmentsPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ departmentCode: '', departmentName: '', description: '' });
+  const [form, setForm] = useState({
+    departmentCode: '',
+    departmentName: '',
+    description: '',
+    managerId: '',
+  });
   const [formErrors, setFormErrors] = useState({});
   const [submitErr, setSubmitErr] = useState('');
   const [saving, setSaving] = useState(false);
@@ -54,6 +59,7 @@ export function DepartmentsPage() {
       setTotalPages(deptRes?.totalPages ?? 1);
 
       if (empRes?.content) {
+        setEmployees(empRes.content);
         const counts = {};
         for (const e of empRes.content) {
           if (e.departmentId && e.status === 'ACTIVE') {
@@ -75,7 +81,7 @@ export function DepartmentsPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ departmentCode: '', departmentName: '', description: '' });
+    setForm({ departmentCode: '', departmentName: '', description: '', managerId: '' });
     setFormErrors({});
     setSubmitErr('');
     setModalOpen(true);
@@ -87,6 +93,7 @@ export function DepartmentsPage() {
       departmentCode: dept.departmentCode || '',
       departmentName: dept.departmentName || '',
       description: dept.description || '',
+      managerId: dept.managerId || '',
     });
     setFormErrors({});
     setSubmitErr('');
@@ -111,6 +118,7 @@ export function DepartmentsPage() {
         departmentCode: form.departmentCode.trim(),
         departmentName: form.departmentName.trim(),
         description: form.description.trim() || null,
+        managerId: form.managerId || null,
       };
       if (editing) {
         await departmentApi.update(editing.departmentId, payload);
@@ -234,7 +242,7 @@ export function DepartmentsPage() {
             {
               key: 'managerName',
               label: 'Manager phụ trách',
-              render: (r) => (USE_MOCK ? r.managerName || '—' : '—'),
+              render: (r) => r.managerName || '—',
             },
             {
               key: 'headcount',
@@ -324,6 +332,20 @@ export function DepartmentsPage() {
             }}
             error={formErrors.departmentName}
           />
+          <Select
+            label="Manager phụ trách"
+            value={form.managerId}
+            onChange={(e) => setForm((p) => ({ ...p, managerId: e.target.value }))}
+          >
+            <option value="">Chưa gán quản lý</option>
+            {employees
+              .filter((emp) => emp.status === 'ACTIVE' || emp.employeeId === form.managerId)
+              .map((emp) => (
+                <option key={emp.employeeId} value={emp.employeeId}>
+                  {emp.employeeCode} · {emp.fullName}
+                </option>
+              ))}
+          </Select>
           <Textarea
             label="Mô tả"
             placeholder="Chức năng, nhiệm vụ chính của phòng ban..."

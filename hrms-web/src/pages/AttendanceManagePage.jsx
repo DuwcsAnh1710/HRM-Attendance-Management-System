@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ignoreForbidden } from '../api/client';
-import { attendanceApi, dashboardApi, departmentApi } from '../api/services';
+import { attendanceApi, dashboardApi, departmentApi, reportApi } from '../api/services';
 import { useAuth } from '../auth/useAuth';
 import { Badge, StatusBadge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Input, Select, Textarea } from '../components/ui/FormControls';
+import { Icon } from '../components/ui/Icon';
 import { Modal } from '../components/ui/Modal';
 import { Banner, EmptyState, ErrorState, LoadingState } from '../components/ui/StateBlocks';
 import { Table } from '../components/ui/Table';
@@ -23,9 +24,13 @@ export function AttendanceManagePage() {
   const isManager = primaryRole === 'MANAGER';
   const canApproveAdj = hasPermission('ATTENDANCE_ADJUST_APPROVE');
   const canReadDept = hasPermission('DEPARTMENT_READ');
+  const canExportReport = hasPermission('REPORT_VIEW');
 
   const [from, setFrom] = useState(() => startOfMonthIso());
   const [to, setTo] = useState(() => toIsoDate());
+  const [exportMonth, setExportMonth] = useState(() => startOfMonthIso().slice(0, 7));
+  const [exporting, setExporting] = useState(false);
+  const [exportErr, setExportErr] = useState('');
   const [keyword, setKeyword] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [filterType, setFilterType] = useState('');
@@ -120,6 +125,23 @@ export function AttendanceManagePage() {
     }
   };
 
+  const handleExportCsv = async () => {
+    setExportErr('');
+    setExporting(true);
+    try {
+      const month = exportMonth || from.slice(0, 7);
+      const filename = await reportApi.exportAttendance({
+        month,
+        departmentId: !isManager && departmentId ? departmentId : undefined,
+      });
+      setBanner(`Đã tải xuống báo cáo chấm công (${filename}).`);
+    } catch (err) {
+      setExportErr(err.message || 'Không thể xuất báo cáo chấm công CSV.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const deptMap = Object.fromEntries(
     departments.map((d) => [d.departmentId, d.departmentName]),
   );
@@ -150,30 +172,47 @@ export function AttendanceManagePage() {
               : 'Xem bản ghi chấm công toàn doanh nghiệp và các trường hợp đi muộn, về sớm.'}
           </p>
         </div>
-        {!USE_MOCK && (
-          <div className="page-actions">
-            <Input
-              label="Từ ngày"
-              type="date"
-              value={from}
-              onChange={(e) => {
-                setFrom(e.target.value);
-                setPage(0);
-              }}
-            />
-            <Input
-              label="Đến ngày"
-              type="date"
-              value={to}
-              onChange={(e) => {
-                setTo(e.target.value);
-                setPage(0);
-              }}
-            />
-          </div>
-        )}
+        <div className="page-actions">
+          {!USE_MOCK && (
+            <>
+              <Input
+                label="Từ ngày"
+                type="date"
+                value={from}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                  setPage(0);
+                }}
+              />
+              <Input
+                label="Đến ngày"
+                type="date"
+                value={to}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                  setPage(0);
+                }}
+              />
+            </>
+          )}
+          {canExportReport && (
+            <>
+              <Input
+                label="Tháng xuất CSV"
+                type="month"
+                value={exportMonth}
+                onChange={(e) => setExportMonth(e.target.value)}
+              />
+              <Button variant="secondary" loading={exporting} onClick={handleExportCsv}>
+                <Icon name="download" size={16} />
+                <span>Tải CSV</span>
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
+      {exportErr && <Banner variant="danger">{exportErr}</Banner>}
       {banner && <Banner variant="success">{banner}</Banner>}
       {loading && <LoadingState label="Đang tải dữ liệu chấm công..." />}
       {!loading && error && <ErrorState message={error} onRetry={loadData} />}

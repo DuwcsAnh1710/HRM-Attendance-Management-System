@@ -8,7 +8,6 @@ import { Input, Select } from '../components/ui/FormControls';
 import { Modal } from '../components/ui/Modal';
 import { Banner, EmptyState, ErrorState, LoadingState } from '../components/ui/StateBlocks';
 import { Table } from '../components/ui/Table';
-import { USE_MOCK } from '../config/env';
 import { formatDate } from '../utils/format';
 
 const EMPLOYEE_STATUS_OPTIONS = [
@@ -72,40 +71,17 @@ export function EmployeesPage() {
     setLoading(true);
     setError('');
     try {
-      const activeFilters = [keyword.trim(), departmentId, statusFilter].filter(Boolean).length;
-      const multiFilterReal = !USE_MOCK && activeFilters > 1;
       const res = await employeeApi.search({
         keyword: keyword.trim() || undefined,
         departmentId: departmentId || undefined,
         status: statusFilter || undefined,
-        page: multiFilterReal ? 0 : page,
-        size: multiFilterReal ? 200 : 20,
+        page,
+        size: 20,
       });
-      let content = res?.content || [];
-      if (multiFilterReal) {
-        const kw = keyword.trim().toLowerCase();
-        content = content.filter((e) => {
-          if (departmentId && e.departmentId !== departmentId) return false;
-          if (statusFilter && e.status !== statusFilter) return false;
-          if (
-            kw &&
-            !e.fullName?.toLowerCase().includes(kw) &&
-            !e.email?.toLowerCase().includes(kw) &&
-            !e.employeeCode?.toLowerCase().includes(kw)
-          ) {
-            return false;
-          }
-          return true;
-        });
-        const pageSlice = content.slice(page * 20, page * 20 + 20);
-        setRows(pageSlice);
-        setTotalElements(content.length);
-        setTotalPages(Math.max(1, Math.ceil(content.length / 20)));
-      } else {
-        setRows(content);
-        setTotalElements(res?.totalElements ?? content.length);
-        setTotalPages(res?.totalPages ?? 1);
-      }
+      const content = res?.content || [];
+      setRows(content);
+      setTotalElements(res?.totalElements ?? content.length);
+      setTotalPages(res?.totalPages ?? 1);
     } catch (err) {
       setError(err.message || 'Không thể tải danh sách nhân viên.');
     } finally {
