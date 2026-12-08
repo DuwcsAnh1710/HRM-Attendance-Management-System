@@ -3,12 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ignoreForbidden } from '../api/client';
 import { departmentApi, employeeApi, positionApi } from '../api/services';
 import { useAuth } from '../auth/useAuth';
-import { StatusBadge } from '../components/ui/Badge';
+import { Badge, StatusBadge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Select } from '../components/ui/FormControls';
 import { Modal } from '../components/ui/Modal';
 import { Banner, ErrorState, LoadingState } from '../components/ui/StateBlocks';
-import { formatDate } from '../utils/format';
+import { formatDate, formatDateTime } from '../utils/format';
 
 export function EmployeeDetailPage() {
   const { id } = useParams();
@@ -149,8 +149,55 @@ export function EmployeeDetailPage() {
               </span>
             </div>
             <div className="detail-item">
+              <span className="detail-label">Số CCCD</span>
+              <span className="detail-value">{emp.cccdNumber || '—'}</span>
+            </div>
+            <div className="detail-item">
               <span className="detail-label">Địa chỉ</span>
               <span className="detail-value">{emp.address || '—'}</span>
+            </div>
+          </div>
+
+          <hr className="sidebar-divider" />
+
+          <div className="stack-md">
+            <div className="row-actions">
+              <h2 className="section-title">Thông tin xác thực CCCD</h2>
+              <Badge variant={emp.identityVerified ? 'success' : 'neutral'}>
+                {emp.identityVerified ? 'Đã xác thực' : 'Chưa xác thực'}
+              </Badge>
+            </div>
+            <div className="detail-grid">
+              <div className="detail-item">
+                <span className="detail-label">Trạng thái / Phương thức</span>
+                <span className="detail-value">
+                  {emp.identityVerified
+                    ? `${emp.identityVerificationMethod || 'NFC_CCCD'}${
+                        emp.identityVerifiedAt ? ` · ${formatDateTime(emp.identityVerifiedAt)}` : ''
+                      }`
+                    : 'Chưa xác thực qua NFC'}
+                </span>
+              </div>
+              <div className="detail-item">
+                <span className="detail-label">Quốc tịch</span>
+                <span className="detail-value">{emp.nationality || '—'}</span>
+              </div>
+              <div className="detail-item">
+                <span className="detail-label">Quê quán</span>
+                <span className="detail-value">{emp.placeOfOrigin || '—'}</span>
+              </div>
+              <div className="detail-item">
+                <span className="detail-label">Nơi thường trú</span>
+                <span className="detail-value">{emp.permanentAddress || '—'}</span>
+              </div>
+              <div className="detail-item">
+                <span className="detail-label">Ngày cấp CCCD</span>
+                <span className="detail-value">{formatDate(emp.cccdIssueDate)}</span>
+              </div>
+              <div className="detail-item">
+                <span className="detail-label">Ngày hết hạn CCCD</span>
+                <span className="detail-value">{formatDate(emp.cccdExpiryDate)}</span>
+              </div>
             </div>
           </div>
         </div>

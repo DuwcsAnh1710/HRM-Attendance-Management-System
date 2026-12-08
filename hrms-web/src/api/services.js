@@ -1,5 +1,5 @@
 import { USE_MOCK } from '../config/env';
-import { apiClient } from './client';
+import { apiClient, downloadCsv } from './client';
 import { mockService } from '../mocks/mockService';
 
 export const authApi = {
@@ -95,14 +95,115 @@ export const leaveApi = {
   decide: (id, payload) =>
     USE_MOCK ? mockService.decideLeaveRequest(id, payload) : apiClient.post(`/leave-requests/${id}/decision`, payload),
   myBalances: (params) => apiClient.get('/leave-balances', { params }),
+  allocate: ({ employeeId, leaveTypeId, year, days }) =>
+    USE_MOCK
+      ? mockService.allocateLeaveBalance({ employeeId, leaveTypeId, year, days })
+      : apiClient.post('/leave-balances/allocate', null, {
+          params: { employeeId, leaveTypeId, year, days },
+        }),
 };
 
 export const accountApi = {
   list: (params) =>
     USE_MOCK ? mockService.getAccounts(params) : apiClient.get('/rbac/accounts', { params }),
-  roles: () => apiClient.get('/rbac/roles'),
+  roles: () => (USE_MOCK ? mockService.getRoles() : apiClient.get('/rbac/roles')),
   updateRoles: (id, roles) => apiClient.put(`/rbac/employees/${id}/roles`, { roles }),
+  updateRolePermissions: (roleId, permissionCodes) =>
+    USE_MOCK
+      ? mockService.updateRolePermissions(roleId, permissionCodes)
+      : apiClient.put(`/roles/${roleId}/permissions`, { permissionCodes }),
   listMock: (params) => mockService.getAccounts(params),
   updateRoleMock: (id, payload) => mockService.updateAccountRole(id, payload),
   updateStatusMock: (id, status) => mockService.updateAccountStatus(id, status),
+};
+
+export const reportApi = {
+  exportAttendance: ({ month, departmentId }) =>
+    USE_MOCK
+      ? mockService.exportCsvMock(
+          `attendance-${month}.csv`,
+          ['employee_code', 'full_name', 'work_date', 'status'],
+          [['NV0012', 'Lê Hoàng Nam', `${month}-07`, 'OPEN']],
+        )
+      : downloadCsv('/attendance/export', { month, departmentId }, `attendance-${month}.csv`),
+  exportLeaves: ({ year, departmentId }) =>
+    USE_MOCK
+      ? mockService.exportCsvMock(
+          `leaves-${year}.csv`,
+          ['employee_code', 'full_name', 'type_code', 'total_days', 'status'],
+          [['NV0012', 'Lê Hoàng Nam', 'ANNUAL', '2.00', 'APPROVED']],
+        )
+      : downloadCsv('/leaves/export', { year, departmentId }, `leaves-${year}.csv`),
+};
+
+export const shiftApi = {
+  search: (params) => (USE_MOCK ? mockService.searchShifts(params) : apiClient.get('/shifts', { params })),
+  get: (id) => apiClient.get(`/shifts/${id}`),
+  create: (payload) => (USE_MOCK ? mockService.createShift(payload) : apiClient.post('/shifts', payload)),
+  update: (id, payload) =>
+    USE_MOCK ? mockService.updateShift(id, payload) : apiClient.put(`/shifts/${id}`, payload),
+  delete: (id) => (USE_MOCK ? mockService.deleteShift(id) : apiClient.delete(`/shifts/${id}`)),
+  assignments: (employeeId) =>
+    USE_MOCK
+      ? mockService.getShiftAssignments(employeeId)
+      : apiClient.get('/shift-assignments', { params: { employeeId } }),
+  assign: (payload) =>
+    USE_MOCK ? mockService.assignShift(payload) : apiClient.post('/shift-assignments', payload),
+  unassign: (id) =>
+    USE_MOCK ? mockService.unassignShift(id) : apiClient.delete(`/shift-assignments/${id}`),
+};
+
+export const workLocationApi = {
+  list: (params) =>
+    USE_MOCK ? mockService.listWorkLocations(params) : apiClient.get('/work-locations', { params }),
+  get: (id) => apiClient.get(`/work-locations/${id}`),
+  create: (payload) =>
+    USE_MOCK ? mockService.createWorkLocation(payload) : apiClient.post('/work-locations', payload),
+  update: (id, payload) =>
+    USE_MOCK ? mockService.updateWorkLocation(id, payload) : apiClient.put(`/work-locations/${id}`, payload),
+  delete: (id) =>
+    USE_MOCK ? mockService.deleteWorkLocation(id) : apiClient.delete(`/work-locations/${id}`),
+};
+
+export const policyApi = {
+  list: (params) =>
+    USE_MOCK ? mockService.listPolicies(params) : apiClient.get('/attendance-policies', { params }),
+  get: (id) => apiClient.get(`/attendance-policies/${id}`),
+  create: (payload) =>
+    USE_MOCK ? mockService.createPolicy(payload) : apiClient.post('/attendance-policies', payload),
+  update: (id, payload) =>
+    USE_MOCK ? mockService.updatePolicy(id, payload) : apiClient.put(`/attendance-policies/${id}`, payload),
+  delete: (id) =>
+    USE_MOCK ? mockService.deletePolicy(id) : apiClient.delete(`/attendance-policies/${id}`),
+};
+
+export const deviceApi = {
+  list: (params) => (USE_MOCK ? mockService.listDevices(params) : apiClient.get('/devices', { params })),
+  get: (id) => apiClient.get(`/devices/${id}`),
+  updateStatus: (id, status) =>
+    USE_MOCK
+      ? mockService.updateDeviceStatus(id, status)
+      : apiClient.patch(`/devices/${id}/status`, { status }),
+  revoke: (id) => (USE_MOCK ? mockService.revokeDevice(id) : apiClient.delete(`/devices/${id}`)),
+};
+
+export const biometricAdminApi = {
+  list: (params) =>
+    USE_MOCK
+      ? mockService.listBiometricEmployees(params)
+      : apiClient.get('/admin/biometric/employees', { params }),
+  get: (employeeId) =>
+    USE_MOCK
+      ? mockService.getBiometricDetail(employeeId)
+      : apiClient.get(`/admin/biometric/employees/${employeeId}`),
+  revoke: (employeeId, reason) =>
+    USE_MOCK
+      ? mockService.revokeBiometric(employeeId, reason)
+      : apiClient.post(`/admin/biometric/employees/${employeeId}/revoke`, null, {
+          params: reason ? { reason } : undefined,
+        }),
+  purge: (employeeId) =>
+    USE_MOCK
+      ? mockService.purgeBiometric(employeeId)
+      : apiClient.delete(`/admin/biometric/employees/${employeeId}/purge`),
 };

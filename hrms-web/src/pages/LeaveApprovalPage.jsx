@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { leaveApi } from '../api/services';
+import { ignoreForbidden } from '../api/client';
+import { departmentApi, leaveApi, reportApi } from '../api/services';
 import { useAuth } from '../auth/useAuth';
 import { Badge, StatusBadge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { Textarea } from '../components/ui/FormControls';
+import { Input, Select, Textarea } from '../components/ui/FormControls';
+import { Icon } from '../components/ui/Icon';
 import { Modal } from '../components/ui/Modal';
 import { Banner, EmptyState, ErrorState, LoadingState } from '../components/ui/StateBlocks';
 import { Table } from '../components/ui/Table';
@@ -18,14 +20,23 @@ const STATUS_TABS = [
 ];
 
 export function LeaveApprovalPage() {
-  const { user, hasPermission } = useAuth();
+  const { user, primaryRole, hasPermission } = useAuth();
   const canApprove = hasPermission('LEAVE_APPROVE');
+  const canExportReport = hasPermission('REPORT_VIEW');
+  const canReadDept = hasPermission('DEPARTMENT_READ');
+  const isManager = primaryRole === 'MANAGER';
 
   const [statusTab, setStatusTab] = useState('PENDING');
   const [page, setPage] = useState(0);
   const [rows, setRows] = useState([]);
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [departments, setDepartments] = useState([]);
+  const [exportYear, setExportYear] = useState(() => String(new Date().getFullYear()));
+  const [exportDeptId, setExportDeptId] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [exportBanner, setExportBanner] = useState('');
+  const [exportErr, setExportErr] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,6 +74,35 @@ export function LeaveApprovalPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!canExportReport || !canReadDept || isManager) return;
+    ignoreForbidden(departmentApi.search({ page: 0, size: 100 }), { content: [] }).then((res) => {
+      setDepartments(res?.content || []);
+    });
+  }, [canExportReport, canReadDept, isManager]);
+
+  const handleExportLeaves = async () => {
+    setExportErr('');
+    setExportBanner('');
+    const yearNum = Number(exportYear);
+    if (!Number.isInteger(yearNum) || yearNum < 2000 || yearNum > 2200) {
+      setExportErr('Năm xuất báo cáo cần nằm trong khoảng 2000–2200.');
+      return;
+    }
+    setExporting(true);
+    try {
+      const filename = await reportApi.exportLeaves({
+        year: yearNum,
+        departmentId: !isManager && exportDeptId ? exportDeptId : undefined,
+      });
+      setExportBanner(`Đã tải xuống báo cáo nghỉ phép (${filename}).`);
+    } catch (err) {
+      setExportErr(err.message || 'Không thể xuất báo cáo nghỉ phép CSV.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const openReview = (row) => {
     setReviewRow(row);
@@ -122,7 +162,40 @@ export function LeaveApprovalPage() {
             Kiểm tra thời gian và lý do trước khi phê duyệt hoặc từ chối · {String(totalElements).padStart(2, '0')} đơn
           </p>
         </div>
+        {canExportReport && (
+          <div className="page-actions">
+            <Input
+              label="Năm xuất CSV"
+              type="number"
+              min={2000}
+              max={2200}
+              value={exportYear}
+              onChange={(e) => setExportYear(e.target.value)}
+            />
+            {!isManager && departments.length > 0 && (
+              <Select
+                label="Phòng ban xuất"
+                value={exportDeptId}
+                onChange={(e) => setExportDeptId(e.target.value)}
+              >
+                <option value="">Tất cả phòng ban</option>
+                {departments.map((d) => (
+                  <option key={d.departmentId} value={d.departmentId}>
+                    {d.departmentName}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Button variant="secondary" loading={exporting} onClick={handleExportLeaves}>
+              <Icon name="download" size={16} />
+              <span>Tải CSV</span>
+            </Button>
+          </div>
+        )}
       </div>
+
+      {exportErr && <Banner variant="danger">{exportErr}</Banner>}
+      {exportBanner && <Banner variant="success">{exportBanner}</Banner>}
 
       {!canApprove ? (
         <Banner variant="warning">

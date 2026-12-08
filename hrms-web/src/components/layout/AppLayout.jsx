@@ -16,13 +16,20 @@ const ROUTE_TITLES = [
   ['/departments', 'Tổ chức'],
   ['/positions', 'Chức vụ'],
   ['/attendance', 'Quản lý chấm công'],
+  ['/shifts', 'Ca làm việc'],
+  ['/shift-assignments', 'Gán ca làm việc'],
   ['/approval', 'Xử lý nghỉ phép'],
+  ['/leave-balances', 'Cấp số dư phép năm'],
   ['/personal', 'Tổng quan của tôi'],
   ['/clock', 'Chấm công của tôi'],
   ['/myleave', 'Nghỉ phép của tôi'],
   ['/profile', 'Hồ sơ cá nhân'],
   ['/accounts', 'Tài khoản'],
   ['/permissions', 'Phân quyền'],
+  ['/work-locations', 'Địa điểm làm việc'],
+  ['/attendance-policies', 'Chính sách chấm công'],
+  ['/devices', 'Thiết bị chấm công'],
+  ['/biometrics', 'Sinh trắc học'],
 ];
 
 const ROLE_LABELS = {
@@ -88,10 +95,22 @@ export function AppLayout() {
       visible: hasPermission('REPORT_VIEW') || hasPermission('ATTENDANCE_ADJUST_APPROVE'),
     },
     {
+      to: '/shifts',
+      label: 'Ca làm việc',
+      icon: 'clock',
+      visible: hasPermission('SHIFT_READ') || hasPermission('SHIFT_WRITE'),
+    },
+    {
       to: '/approval',
       label: 'Xử lý nghỉ phép',
       icon: 'calendar',
       visible: hasPermission('LEAVE_APPROVE'),
+    },
+    {
+      to: '/leave-balances',
+      label: 'Cấp số dư phép',
+      icon: 'calendar',
+      visible: hasPermission('LEAVE_BALANCE_MANAGE'),
     },
   ].filter((item) => item.visible);
 
@@ -103,9 +122,43 @@ export function AppLayout() {
   ];
 
   const adminItems = [
-    { to: '/accounts', label: 'Tài khoản', icon: 'shield' },
-    { to: '/permissions', label: 'Phân quyền', icon: 'shield' },
-  ].filter(() => hasRole('ADMIN') || hasPermission('RBAC_MANAGE'));
+    {
+      to: '/accounts',
+      label: 'Tài khoản',
+      icon: 'shield',
+      visible: hasRole('ADMIN') || hasPermission('RBAC_MANAGE'),
+    },
+    {
+      to: '/permissions',
+      label: 'Phân quyền',
+      icon: 'shield',
+      visible: hasRole('ADMIN') || hasPermission('RBAC_MANAGE'),
+    },
+    {
+      to: '/work-locations',
+      label: 'Địa điểm làm việc',
+      icon: 'mapPin',
+      visible: hasPermission('LOCATION_READ') || hasPermission('LOCATION_WRITE'),
+    },
+    {
+      to: '/attendance-policies',
+      label: 'Chính sách chấm công',
+      icon: 'sliders',
+      visible: hasPermission('POLICY_READ') || hasPermission('POLICY_WRITE'),
+    },
+    {
+      to: '/devices',
+      label: 'Thiết bị chấm công',
+      icon: 'device',
+      visible: hasPermission('DEVICE_READ') || hasPermission('DEVICE_WRITE'),
+    },
+    {
+      to: '/biometrics',
+      label: 'Sinh trắc học',
+      icon: 'biometric',
+      visible: (hasRole('ADMIN') || hasRole('HR')) && (hasPermission('BIOMETRIC_READ') || hasPermission('BIOMETRIC_WRITE')),
+    },
+  ].filter((item) => item.visible);
 
   const handleLogout = async () => {
     setLoggingOut(true);

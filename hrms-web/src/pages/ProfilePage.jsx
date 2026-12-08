@@ -7,7 +7,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/FormControls';
 import { Modal } from '../components/ui/Modal';
 import { Banner, ErrorState, LoadingState } from '../components/ui/StateBlocks';
-import { formatDate } from '../utils/format';
+import { formatDate, formatDateTime } from '../utils/format';
 
 export function ProfilePage() {
   const { user, hasPermission } = useAuth();
@@ -160,11 +160,58 @@ export function ProfilePage() {
               </span>
             </div>
             <div className="detail-item">
+              <span className="detail-label">Số CCCD</span>
+              <span className="detail-value">{info.cccdNumber || '—'}</span>
+            </div>
+            <div className="detail-item">
               <span className="detail-label">Vai trò hệ thống</span>
               <div className="row-actions" style={{ marginTop: '4px' }}>
                 {(user?.roles || []).map((r) => (
                   <Badge key={r} variant="neutral">{r}</Badge>
                 ))}
+              </div>
+            </div>
+          </div>
+
+          <hr className="sidebar-divider" />
+
+          <div className="stack-md">
+            <div className="row-actions">
+              <h2 className="section-title">Thông tin xác thực CCCD</h2>
+              <Badge variant={info.identityVerified ? 'success' : 'neutral'}>
+                {info.identityVerified ? 'Đã xác thực' : 'Chưa xác thực'}
+              </Badge>
+            </div>
+            <div className="detail-grid">
+              <div className="detail-item">
+                <span className="detail-label">Trạng thái / Phương thức</span>
+                <span className="detail-value">
+                  {info.identityVerified
+                    ? `${info.identityVerificationMethod || 'NFC_CCCD'}${
+                        info.identityVerifiedAt ? ` · ${formatDateTime(info.identityVerifiedAt)}` : ''
+                      }`
+                    : 'Chưa xác thực qua NFC'}
+                </span>
+              </div>
+              <div className="detail-item">
+                <span className="detail-label">Quốc tịch</span>
+                <span className="detail-value">{info.nationality || '—'}</span>
+              </div>
+              <div className="detail-item">
+                <span className="detail-label">Quê quán</span>
+                <span className="detail-value">{info.placeOfOrigin || '—'}</span>
+              </div>
+              <div className="detail-item">
+                <span className="detail-label">Nơi thường trú</span>
+                <span className="detail-value">{info.permanentAddress || '—'}</span>
+              </div>
+              <div className="detail-item">
+                <span className="detail-label">Ngày cấp CCCD</span>
+                <span className="detail-value">{formatDate(info.cccdIssueDate)}</span>
+              </div>
+              <div className="detail-item">
+                <span className="detail-label">Ngày hết hạn CCCD</span>
+                <span className="detail-value">{formatDate(info.cccdExpiryDate)}</span>
               </div>
             </div>
           </div>

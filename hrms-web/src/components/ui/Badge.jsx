@@ -25,6 +25,13 @@ const STATUS_MAP = {
   REVIEW_REQUIRED: { label: 'Cần xem xét', variant: 'warning' },
   SUCCESS: { label: 'Thành công', variant: 'success' },
   FAILED: { label: 'Thất bại', variant: 'danger' },
+
+  LOCKED: { label: 'Đã khóa', variant: 'warning' },
+  REVOKED: { label: 'Đã thu hồi', variant: 'danger' },
+  GRANTED: { label: 'Đã đồng ý', variant: 'success' },
+  WITHDRAWN: { label: 'Đã rút lại', variant: 'neutral' },
+  EXPIRED: { label: 'Hết hạn', variant: 'danger' },
+  NONE: { label: 'Chưa đăng ký', variant: 'neutral' },
 };
 
 export function StatusBadge({ status, labelOverride }) {

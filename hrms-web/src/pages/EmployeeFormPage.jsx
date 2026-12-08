@@ -65,7 +65,7 @@ export function EmployeeFormPage() {
           email: empRes.email || '',
           password: '',
           phone: empRes.phone || '',
-          cccdNumber: '',
+          cccdNumber: empRes.cccdNumber || '',
           dateOfBirth: empRes.dateOfBirth || '',
           gender: empRes.gender || '',
           address: empRes.address || '',
@@ -113,6 +113,9 @@ export function EmployeeFormPage() {
       }
     } else if (form.terminationDate && form.hireDate && form.terminationDate < form.hireDate) {
       errs.terminationDate = 'Ngày nghỉ việc phải sau ngày vào làm.';
+    }
+    if (form.cccdNumber.trim() && !/^\d{12}$/.test(form.cccdNumber.trim())) {
+      errs.cccdNumber = 'Số CCCD phải gồm đúng 12 chữ số.';
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -256,9 +259,13 @@ export function EmployeeFormPage() {
 
             <Input
               label="Số CCCD"
-              placeholder="Tùy chọn"
+              placeholder="12 chữ số (tùy chọn)"
+              maxLength={12}
+              inputMode="numeric"
               value={form.cccdNumber}
               onChange={(e) => setField('cccdNumber', e.target.value)}
+              error={errors.cccdNumber}
+              hint="Định dạng CCCD chuẩn gồm 12 chữ số."
             />
 
             <Input
