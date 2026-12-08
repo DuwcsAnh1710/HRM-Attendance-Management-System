@@ -7,7 +7,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth/session_provider.dart';
 import '../../core/error/app_failure.dart';
 import '../../core/network/app_router.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_formatter.dart';
+import '../../shared/widgets/app_widgets.dart';
 import 'biometric_models.dart';
 import 'biometric_repository.dart';
 
@@ -48,18 +50,15 @@ class BiometricScreen extends ConsumerWidget {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (!faceAvailable)
-                  Card(
-                    color: Colors.orange.shade50,
-                    child: const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
+                if (!faceAvailable) ...[
+                  const AppInfoBanner(
+                    message:
                         'Dịch vụ nhận diện khuôn mặt (M5.2 Python Face Service) hiện chưa được kích hoạt. '
                         'Bạn vẫn có thể quản lý Consent sinh trắc học; chức năng đăng ký & xác thực khuôn mặt sẽ mở khi M5.2 sẵn sàng.',
-                      ),
-                    ),
+                    tone: AppTone.warning,
                   ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                ],
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -68,35 +67,51 @@ class BiometricScreen extends ConsumerWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.privacy_tip_outlined, color: Colors.indigo),
-                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppColors.primarySoft,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.privacy_tip_outlined,
+                                color: AppColors.primaryDark,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
                             const Expanded(
                               child: Text(
                                 'Đồng ý xử lý dữ liệu (Consent)',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Chip(label: Text(latestConsent?.consentStatus ?? 'NONE')),
+                            AppStatusBadge.fromStatus(latestConsent?.consentStatus ?? 'NONE'),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         const Text(
                           'Dữ liệu khuôn mặt chỉ được dùng để xác thực 1:1 khi chấm công, '
                           'được mã hóa AES-256-GCM tại máy chủ và không lưu ảnh thô trên thiết bị.',
+                          style: TextStyle(color: AppColors.muted, height: 1.4),
                         ),
-                        const SizedBox(height: 12),
-                        if (!consentRecorded)
-                          FilledButton(
-                            onPressed: () => _recordConsent(context, ref),
-                            child: const Text('Tôi đồng ý cung cấp dữ liệu khuôn mặt'),
-                          )
-                        else
-                          OutlinedButton(
-                            onPressed: () => _withdrawConsent(context, ref),
-                            style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                            child: const Text('Thu hồi đồng ý (Withdraw Consent)'),
-                          ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: !consentRecorded
+                              ? FilledButton(
+                                  onPressed: () => _recordConsent(context, ref),
+                                  child: const Text('Tôi đồng ý cung cấp dữ liệu khuôn mặt'),
+                                )
+                              : OutlinedButton(
+                                  onPressed: () => _withdrawConsent(context, ref),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.error,
+                                  ),
+                                  child: const Text('Thu hồi đồng ý (Withdraw Consent)'),
+                                ),
+                        ),
                       ],
                     ),
                   ),
@@ -110,36 +125,57 @@ class BiometricScreen extends ConsumerWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.face_retouching_natural, color: Colors.indigo),
-                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppColors.primarySoft,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.face_retouching_natural,
+                                color: AppColors.primaryDark,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
                             const Expanded(
                               child: Text(
                                 'Hồ sơ khuôn mặt (Face Profile)',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Chip(label: Text(profile?.status ?? 'NONE')),
+                            AppStatusBadge.fromStatus(profile?.status ?? 'NONE'),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         if (profile != null) ...[
                           Text('Phiên bản model: ${profile.modelVersion}'),
+                          const SizedBox(height: 2),
                           Text('Key version: ${profile.encryptionKeyVersion}'),
-                          Text('Ngày đăng ký: ${DateFormatter.formatIsoDateTime(profile.enrolledAt)}'),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Ngày đăng ký: ${DateFormatter.formatIsoDateTime(profile.enrolledAt)}',
+                          ),
                         ] else
-                          const Text('Bạn chưa có hồ sơ khuôn mặt đang hoạt động.'),
-                        const SizedBox(height: 12),
+                          const Text(
+                            'Bạn chưa có hồ sơ khuôn mặt đang hoạt động.',
+                            style: TextStyle(color: AppColors.muted),
+                          ),
+                        const SizedBox(height: 14),
                         if (canEnroll)
-                          FilledButton.icon(
-                            onPressed: (!consentRecorded || !faceAvailable)
-                                ? null
-                                : () => _enrollFace(context, ref),
-                            icon: const Icon(Icons.camera_front_outlined),
-                            label: Text(
-                              faceAvailable
-                                  ? (profile == null ? 'Đăng ký khuôn mặt' : 'Cập nhật khuôn mặt')
-                                  : 'Chờ M5.2 để đăng ký khuôn mặt',
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: (!consentRecorded || !faceAvailable)
+                                  ? null
+                                  : () => _enrollFace(context, ref),
+                              icon: const Icon(Icons.camera_front_outlined),
+                              label: Text(
+                                faceAvailable
+                                    ? (profile == null ? 'Đăng ký khuôn mặt' : 'Cập nhật khuôn mặt')
+                                    : 'Chờ M5.2 để đăng ký khuôn mặt',
+                              ),
                             ),
                           ),
                       ],

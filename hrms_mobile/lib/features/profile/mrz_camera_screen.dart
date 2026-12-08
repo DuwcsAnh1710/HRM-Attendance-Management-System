@@ -428,19 +428,20 @@ class _MrzCameraScreenState extends State<MrzCameraScreen>
   @override
   Widget build(BuildContext context) {
     final camera = _camera;
-    final textStyle = Theme.of(context).textTheme.bodyMedium!;
-    final statusHeight =
-        MediaQuery.textScalerOf(context).scale(textStyle.fontSize!) *
-        3 *
-        (textStyle.height ?? 1.4);
     final status = switch (_phase) {
       MrzScanPhase.waiting => 'Căn 3 dòng mã ở mặt sau CCCD vào khung dưới',
-      MrzScanPhase.reading => 'Đang đọc mã MRZ…',
-      MrzScanPhase.valid => 'Đã đọc mã MRZ. Chuẩn bị áp thẻ NFC.',
+      MrzScanPhase.reading => 'Đang nhận diện mã MRZ… giữ yên thẻ',
+      MrzScanPhase.valid => 'Đã đọc mã MRZ. Đang chuyển sang bước NFC…',
     };
+    final statusText = _message ?? (_capturing ? 'Đang chụp và đọc ảnh MRZ…' : status);
+    final isError = _message != null;
+
     return Scaffold(
+      backgroundColor: Colors.black,
       appBar: AppBar(
-        title: const Text('Quét MRZ'),
+        backgroundColor: const Color(0xFF0F172A),
+        foregroundColor: Colors.white,
+        title: const Text('Quét MRZ mặt sau CCCD'),
         actions: [
           IconButton(
             tooltip: _torch ? 'Tắt đèn flash' : 'Bật đèn flash',
@@ -462,42 +463,99 @@ class _MrzCameraScreenState extends State<MrzCameraScreen>
                 },
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: SizedBox(
-                height: statusHeight,
-                child: Center(
-                  child: Semantics(
+            Container(
+              width: double.infinity,
+              color: const Color(0xFF0F172A),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
                     liveRegion: true,
-                    child: Text(
-                      _message ?? (_capturing ? 'Đang đọc ảnh MRZ…' : status),
-                      textAlign: TextAlign.center,
-                      style: textStyle,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isError
+                            ? const Color(0xFF451A1A)
+                            : const Color(0xFF1E293B),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isError
+                              ? Colors.redAccent.withValues(alpha: 0.5)
+                              : _phase.color.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isError ? Colors.redAccent : _phase.color,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              statusText,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                height: 1.35,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                children: [
-                  FilledButton.tonalIcon(
-                    onPressed: camera == null || _capturing || _leaving
-                        ? null
-                        : () => _capture(camera),
-                    icon: const Icon(Icons.photo_camera_outlined),
-                    label: const Text('Chụp thủ công'),
-                  ),
-                  TextButton(
-                    onPressed: _leaving
-                        ? null
-                        : () => _exit(const MrzManualEntry()),
-                    child: const Text('Nhập tay MRZ'),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF475569)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: _leaving
+                              ? null
+                              : () => _exit(const MrzManualEntry()),
+                          icon: const Icon(Icons.keyboard_alt_outlined, size: 18),
+                          label: const Text('Nhập tay MRZ'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: camera == null || _capturing || _leaving
+                              ? null
+                              : () => _capture(camera),
+                          icon: _capturing
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.photo_camera_outlined, size: 18),
+                          label: Text(_capturing ? 'Đang xử lý…' : 'Chụp thủ công'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -510,12 +568,13 @@ class _MrzCameraScreenState extends State<MrzCameraScreen>
 
   Widget _preview(CameraController? camera, MrzCameraGuide guide) {
     _guide = guide;
+    final hintTop = (guide.card.top - 44).clamp(12.0, double.infinity);
     return ColoredBox(
       color: Colors.black,
       child: camera == null
           ? Center(
               child: _message == null && !_leaving
-                  ? const CircularProgressIndicator()
+                  ? const CircularProgressIndicator(color: Colors.white)
                   : const SizedBox.shrink(),
             )
           : GestureDetector(
@@ -543,6 +602,57 @@ class _MrzCameraScreenState extends State<MrzCameraScreen>
                   IgnorePointer(
                     child: CustomPaint(
                       painter: MrzCameraGuidePainter(guide, _phase),
+                    ),
+                  ),
+                  Positioned(
+                    top: hintTop,
+                    left: 20,
+                    right: 20,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.62),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'Mặt sau CCCD • Chạm vào thẻ để lấy nét',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: guide.target.left + 6,
+                    top: guide.target.top - 18,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'Vùng 3 dòng MRZ',
+                          style: TextStyle(
+                            color: _phase.color,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   if (_focusIndicator case final point?)

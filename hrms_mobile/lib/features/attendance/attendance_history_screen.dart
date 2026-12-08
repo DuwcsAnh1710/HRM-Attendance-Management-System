@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/session_provider.dart';
 import '../../core/error/app_failure.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_formatter.dart';
+import '../../shared/widgets/app_widgets.dart';
 import 'attendance_models.dart';
 import 'attendance_repository.dart';
 
@@ -35,60 +37,79 @@ class AttendanceHistoryScreen extends ConsumerWidget {
         data: (data) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text(
-              'Lịch sử chấm công tháng này',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
+            const AppSectionHeader(title: 'Lịch sử chấm công tháng này'),
+            const SizedBox(height: 10),
             if (data.records.isEmpty)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Chưa có bản ghi chấm công trong tháng này.'),
-                ),
+              const AppEmptyState(
+                icon: Icons.history_toggle_off,
+                title: 'Chưa có bản ghi chấm công trong tháng này.',
               )
             else
               ...data.records.map(
-                (r) => Card(
-                  child: ListTile(
-                    title: Text('${DateFormatter.formatIsoDate(r.workDate)} • ${r.status}'),
-                    subtitle: Text(
-                      'Vào: ${DateFormatter.formatIsoTimeToHm(r.firstCheckIn)}  |  '
-                      'Ra: ${DateFormatter.formatIsoTimeToHm(r.lastCheckOut)}\n'
-                      'Làm: ${r.totalWorkMinutes}p • Muộn: ${r.lateMinutes}p • Sớm: ${r.earlyLeaveMinutes}p',
+                (r) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  DateFormatter.formatIsoDate(r.workDate),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                              AppStatusBadge.fromStatus(r.status),
+                              if (canAdjust)
+                                IconButton(
+                                  tooltip: 'Yêu cầu điều chỉnh',
+                                  icon: const Icon(Icons.edit_calendar_outlined, size: 20),
+                                  onPressed: () => _showAdjustmentDialog(context, ref, r),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Vào: ${DateFormatter.formatIsoTimeToHm(r.firstCheckIn)}   •   '
+                            'Ra: ${DateFormatter.formatIsoTimeToHm(r.lastCheckOut)}',
+                            style: const TextStyle(fontWeight: FontWeight.w500),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Làm: ${r.totalWorkMinutes}p • Muộn: ${r.lateMinutes}p • Sớm: ${r.earlyLeaveMinutes}p',
+                            style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                          ),
+                        ],
+                      ),
                     ),
-                    isThreeLine: true,
-                    trailing: canAdjust
-                        ? IconButton(
-                            tooltip: 'Yêu cầu điều chỉnh',
-                            icon: const Icon(Icons.edit_calendar_outlined),
-                            onPressed: () => _showAdjustmentDialog(context, ref, r),
-                          )
-                        : null,
                   ),
                 ),
               ),
             if (canAdjust) ...[
-              const SizedBox(height: 20),
-              const Text(
-                'Yêu cầu điều chỉnh công của tôi',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
+              const AppSectionHeader(title: 'Yêu cầu điều chỉnh công của tôi'),
+              const SizedBox(height: 10),
               if (data.adjustments.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Chưa có yêu cầu điều chỉnh công nào.'),
-                  ),
+                const AppEmptyState(
+                  icon: Icons.edit_note_outlined,
+                  title: 'Chưa có yêu cầu điều chỉnh công nào.',
                 )
               else
                 ...data.adjustments.map(
-                  (a) => Card(
-                    child: ListTile(
-                      title: Text(a.reason, maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('Tạo lúc: ${DateFormatter.formatIsoDateTime(a.createdAt)}'),
-                      trailing: Chip(label: Text(a.status)),
+                  (a) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Card(
+                      child: ListTile(
+                        title: Text(a.reason, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        subtitle: Text('Tạo lúc: ${DateFormatter.formatIsoDateTime(a.createdAt)}'),
+                        trailing: AppStatusBadge.fromStatus(a.status),
+                      ),
                     ),
                   ),
                 ),

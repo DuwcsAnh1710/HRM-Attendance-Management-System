@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth/session_provider.dart';
 import '../../core/error/app_failure.dart';
 import '../../core/network/app_router.dart';
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_widgets.dart';
 import 'profile_repository.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -57,13 +59,24 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 Card(
                   child: ListTile(
-                    leading: const Icon(Icons.nfc),
-                    title: const Text('Cập nhật CCCD qua NFC'),
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.nfc, color: AppColors.primaryDark),
+                    ),
+                    title: const Text(
+                      'Cập nhật CCCD qua NFC',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     subtitle: Text(emp.cccdNumber == null
                         ? 'Số CCCD chưa có trong hồ sơ'
                         : 'CCCD ••••${emp.cccdNumber!.length >= 4 ? emp.cccdNumber!.substring(emp.cccdNumber!.length - 4) : ''}'),
-                    trailing: Chip(
-                      label: Text(emp.identityVerified ? 'Đã xác thực NFC' : 'Chưa xác thực'),
+                    trailing: AppStatusBadge(
+                      label: emp.identityVerified ? 'Đã xác thực' : 'Chưa xác thực',
+                      tone: emp.identityVerified ? AppTone.success : AppTone.warning,
                     ),
                     onTap: () async {
                       final updated = await context.push<bool>(AppRoutes.cccdScan);

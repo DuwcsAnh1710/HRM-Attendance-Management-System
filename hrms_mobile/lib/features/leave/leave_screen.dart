@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/session_provider.dart';
 import '../../core/error/app_failure.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_formatter.dart';
+import '../../shared/widgets/app_widgets.dart';
 import 'leave_models.dart';
 import 'leave_repository.dart';
 
@@ -55,69 +57,61 @@ class LeaveScreen extends ConsumerWidget {
           data: (data) => ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
             children: [
-              const Text(
-                'Số dư ngày phép năm nay',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
+              const AppSectionHeader(title: 'Số dư ngày phép năm nay'),
+              const SizedBox(height: 10),
               if (data.balances.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Chưa được cấp phát số dư phép.'),
-                  ),
+                const AppEmptyState(
+                  icon: Icons.event_available_outlined,
+                  title: 'Chưa được cấp phát số dư phép.',
                 )
               else
                 ...data.balances.map(
-                  (b) => Card(
-                    child: ListTile(
-                      title: Text(b.typeName),
-                      subtitle: Text('Đã dùng: ${b.usedDays} / Cấp: ${b.allocatedDays} ngày'),
-                      trailing: Text(
-                        'Còn ${b.remainingDays}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.indigo,
+                  (b) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Card(
+                      child: ListTile(
+                        title: Text(
+                          b.typeName,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text('Đã dùng: ${b.usedDays} / Cấp: ${b.allocatedDays} ngày'),
+                        trailing: AppStatusBadge(
+                          label: 'Còn ${b.remainingDays}',
+                          tone: b.remainingDays > 0 ? AppTone.info : AppTone.neutral,
                         ),
                       ),
                     ),
                   ),
                 ),
-              const SizedBox(height: 20),
-              const Text(
-                'Đơn nghỉ phép của tôi',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
+              const AppSectionHeader(title: 'Đơn nghỉ phép của tôi'),
+              const SizedBox(height: 10),
               if (data.requests.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Bạn chưa gửi đơn nghỉ phép nào.'),
-                  ),
+                const AppEmptyState(
+                  icon: Icons.inbox_outlined,
+                  title: 'Bạn chưa gửi đơn nghỉ phép nào.',
                 )
               else
                 ...data.requests.map(
-                  (req) => Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${req.typeName} (${req.totalDays} ngày)',
-                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                  (req) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${req.typeName} (${req.totalDays} ngày)',
+                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Chip(
-                                label: Text(req.status, style: const TextStyle(fontSize: 11)),
-                                visualDensity: VisualDensity.compact,
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                AppStatusBadge.fromStatus(req.status),
+                              ],
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -134,9 +128,9 @@ class LeaveScreen extends ConsumerWidget {
                             const SizedBox(height: 6),
                             Align(
                               alignment: Alignment.centerRight,
-                              child: TextButton.icon(
+                              child: OutlinedButton.icon(
                                 onPressed: () => _cancelRequest(context, ref, req.requestId),
-                                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                                style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
                                 icon: const Icon(Icons.cancel_outlined, size: 18),
                                 label: const Text('Hủy đơn'),
                               ),
@@ -146,6 +140,7 @@ class LeaveScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                ),
                 ),
             ],
           ),

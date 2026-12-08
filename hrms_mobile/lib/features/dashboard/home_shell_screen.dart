@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/app_router.dart';
+import '../../core/theme/app_theme.dart';
 import '../attendance/attendance_history_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../leave/leave_screen.dart';
@@ -36,11 +37,22 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_index]),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
         actions: [
-          IconButton(
-            tooltip: 'Hồ sơ & Cài đặt',
-            icon: const Icon(Icons.person_outline),
-            onPressed: () => context.push(AppRoutes.profile),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton.filledTonal(
+              tooltip: 'Hồ sơ & Cài đặt',
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.primarySoft,
+                foregroundColor: AppColors.primaryDark,
+              ),
+              icon: const Icon(Icons.person_outline),
+              onPressed: () => context.push(AppRoutes.profile),
+            ),
           ),
         ],
       ),
