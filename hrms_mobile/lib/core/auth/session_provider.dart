@@ -42,38 +42,36 @@ class SessionState {
 }
 
 final Provider<SecureStorageService> secureStorageProvider =
-    Provider<SecureStorageService>(
-  (ref) => SecureStorageService(),
-);
+    Provider<SecureStorageService>((ref) => SecureStorageService());
 
 final Provider<DioClient> dioClientProvider = Provider<DioClient>((ref) {
   final storage = ref.watch(secureStorageProvider);
   final client = DioClient(storage);
   client.onUnauthorized = () {
-    ref.read(sessionProvider.notifier).forceExpire();
+    ref.read(sessionProvider.notifier)._markExpired();
   };
   return client;
 });
 
 final Provider<AuthRepository> authRepositoryProvider =
     Provider<AuthRepository>((ref) {
-  return AuthRepository(ref.watch(dioClientProvider));
-});
+      return AuthRepository(ref.watch(dioClientProvider));
+    });
 
 final StateNotifierProvider<SessionNotifier, SessionState> sessionProvider =
     StateNotifierProvider<SessionNotifier, SessionState>(
-  (ref) => SessionNotifier(
-    ref.watch(secureStorageProvider),
-    ref.watch(authRepositoryProvider),
-  ),
-);
+      (ref) => SessionNotifier(
+        ref.watch(secureStorageProvider),
+        ref.watch(authRepositoryProvider),
+      ),
+    );
 
 class SessionNotifier extends StateNotifier<SessionState> {
   final SecureStorageService _storage;
   final AuthRepository _authRepository;
 
   SessionNotifier(this._storage, this._authRepository)
-      : super(const SessionState.initial());
+    : super(const SessionState.initial());
 
   Future<void> restoreSession() async {
     final token = await _storage.readToken();
@@ -92,7 +90,9 @@ class SessionNotifier extends StateNotifier<SessionState> {
       await _storage.clearToken();
       state = SessionState(
         status: SessionStatus.unauthenticated,
-        errorMessage: e.isUnauthorized || e.isAccountDisabled ? e.message : null,
+        errorMessage: e.isUnauthorized || e.isAccountDisabled
+            ? e.message
+            : null,
       );
     } catch (_) {
       await _storage.clearToken();
@@ -103,8 +103,11 @@ class SessionNotifier extends StateNotifier<SessionState> {
   Future<bool> login(String email, String password) async {
     state = state.copyWith(isBusy: true, clearError: true);
     try {
-      final token = await _authRepository.login(email: email, password: password);
-      await _storage.writeToken(token);
+      final tokens = await _authRepository.login(
+        email: email,
+        password: password,
+      );
+      await _storage.writeSession(tokens);
       final bootstrap = await _authRepository.fetchBootstrap();
       state = SessionState(
         status: SessionStatus.authenticated,
@@ -154,9 +157,14 @@ class SessionNotifier extends StateNotifier<SessionState> {
 
   Future<void> forceExpire([String? message]) async {
     await _storage.clearToken();
+    _markExpired(message);
+  }
+
+  void _markExpired([String? message]) {
     state = SessionState(
       status: SessionStatus.unauthenticated,
-      errorMessage: message ?? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      errorMessage:
+          message ?? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
     );
   }
 }

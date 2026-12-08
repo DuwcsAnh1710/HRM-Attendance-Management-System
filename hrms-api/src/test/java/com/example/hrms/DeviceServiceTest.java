@@ -1,6 +1,7 @@
 package com.example.hrms;
 
 import com.example.hrms.common.exception.AppException;
+import com.example.hrms.features.audit.AdminAuditLogService;
 import com.example.hrms.common.exception.ErrorCode;
 import com.example.hrms.features.biometric.RegisteredDevice;
 import com.example.hrms.features.biometric.RegisteredDeviceRepository;
@@ -23,7 +24,7 @@ class DeviceServiceTest {
 
     private final RegisteredDeviceRepository repository = mock(RegisteredDeviceRepository.class);
     private final PermissionRepository permissions = mock(PermissionRepository.class);
-    private final DeviceService service = new DeviceService(repository, permissions);
+    private final DeviceService service = new DeviceService(repository, permissions, mock(AdminAuditLogService.class));
 
     @Test
     void employeeCannotFilterAnotherOwnersDevices() {

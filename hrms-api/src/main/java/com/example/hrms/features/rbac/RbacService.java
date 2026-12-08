@@ -1,7 +1,10 @@
 package com.example.hrms.features.rbac;
 
+import com.example.hrms.features.audit.AdminAuditLogService;
+
 import com.example.hrms.common.exception.AppException;
 import com.example.hrms.common.exception.ErrorCode;
+import com.example.hrms.config.SecurityCacheService;
 import com.example.hrms.features.hr.DepartmentRepository;
 import com.example.hrms.features.hr.Employee;
 import com.example.hrms.features.hr.EmployeeRepository;
@@ -12,6 +15,8 @@ import com.example.hrms.features.rbac.dto.UpdateRolePermissionsRequest;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.experimental.NonFinal;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -34,6 +39,12 @@ public class RbacService {
     DepartmentRepository departmentRepository;
     PositionRepository positionRepository;
     JdbcTemplate jdbcTemplate;
+    AdminAuditLogService audit;
+
+    // Optional setter-style injection keeps the existing constructor contract stable.
+    @NonFinal
+    @Autowired(required = false)
+    SecurityCacheService securityCacheService;
 
     public List<RoleSummaryResponse> listRoles() {
         List<Role> roles = roleRepository.findAll().stream()
@@ -82,6 +93,13 @@ public class RbacService {
         }
         if (!additions.isEmpty()) {
             jdbcTemplate.batchUpdate("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)", additions);
+        }
+        if (!removals.isEmpty() || !additions.isEmpty()) {
+            audit.record("RBAC_PERMISSION_UPDATED", "ROLE", roleId, "Role permissions replaced",
+                    java.util.Map.of("roleCode", role.getRoleCode(), "permissionCodes", codes));
+        }
+        if (securityCacheService != null) {
+            securityCacheService.evictAllAuthorities();
         }
         return toRoleSummary(role, codes);
     }
@@ -232,6 +250,11 @@ public class RbacService {
                     "INSERT INTO employee_roles (employee_id, role_id, assigned_at, assigned_by) VALUES (?::uuid, ?::uuid, now(), ?::uuid)",
                     targetId.toString(), r.getRoleId().toString(), actorId.toString());
         }
+        if (securityCacheService != null) {
+            securityCacheService.evictEmployeeAuthorities(targetId);
+        }
+        audit.record("RBAC_ROLE_ASSIGNED", "EMPLOYEE", targetId, "Employee roles replaced",
+                java.util.Map.of("roleCodes", normalized));
 
         String deptName = emp.getDepartmentId() == null ? null
                 : departmentRepository.findById(emp.getDepartmentId()).map(d -> d.getDepartmentName()).orElse(null);

@@ -7,6 +7,7 @@ import { formatDateDot } from '../../utils/format';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
+import { NotificationBell } from './NotificationBell';
 import './AppLayout.css';
 
 const ROUTE_TITLES = [
@@ -276,6 +277,7 @@ export function AppLayout() {
             {USE_MOCK && <Badge variant="warning">Dữ liệu mẫu (Mock)</Badge>}
             <Badge variant="neutral">{SCOPE_LABELS[primaryRole]}</Badge>
             <span className="topbar-date">{formatDateDot(new Date())}</span>
+            {!USE_MOCK && !loggingOut && <NotificationBell key={user?.employeeId} />}
           </div>
         </header>
 

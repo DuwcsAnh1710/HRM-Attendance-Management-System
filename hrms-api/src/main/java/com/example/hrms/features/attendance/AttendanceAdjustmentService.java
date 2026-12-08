@@ -6,6 +6,7 @@ import com.example.hrms.features.attendance.dto.AdjustmentRequest;
 import com.example.hrms.features.attendance.dto.AdjustmentResponse;
 import com.example.hrms.features.attendance.dto.ApprovalRequest;
 import com.example.hrms.features.hr.EmployeeRepository;
+import com.example.hrms.features.notification.NotificationService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -30,6 +31,7 @@ public class AttendanceAdjustmentService {
     AttendanceAdjustmentApprovalRepository approvalRepository;
     AttendanceRepository attendanceRepository;
     EmployeeRepository employeeRepository;
+    NotificationService notifications;
 
     /**
      * Employee requests a change to their own attendance record.
@@ -53,7 +55,9 @@ public class AttendanceAdjustmentService {
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
                 .build();
-        return toResponse(adjustmentRepository.save(adj));
+        var saved = adjustmentRepository.save(adj);
+        notifications.adjustmentSubmitted(employeeId, saved.getAdjustmentId());
+        return toResponse(saved);
     }
 
     /**
@@ -63,7 +67,7 @@ public class AttendanceAdjustmentService {
      */
     @Transactional
     public AdjustmentResponse approve(UUID approverId, String adjustmentId, ApprovalRequest request) {
-        AttendanceAdjustment adj = adjustmentRepository.findById(UUID.fromString(adjustmentId))
+        AttendanceAdjustment adj = adjustmentRepository.findByIdForUpdate(UUID.fromString(adjustmentId))
                 .orElseThrow(() -> new AppException(ErrorCode.ADJUSTMENT_NOT_FOUND));
         if (!"PENDING".equals(adj.getStatus()))
             throw new AppException(ErrorCode.ADJUSTMENT_ALREADY_DECIDED);
@@ -105,7 +109,9 @@ public class AttendanceAdjustmentService {
             adj.setStatus("REJECTED");
         }
         adj.setUpdatedAt(Instant.now());
-        return toResponse(adjustmentRepository.save(adj));
+        var saved = adjustmentRepository.save(adj);
+        notifications.adjustmentDecided(saved.getEmployeeId(), saved.getAdjustmentId(), "APPROVED".equals(saved.getStatus()));
+        return toResponse(saved);
     }
 
     public List<AdjustmentResponse> myRequests(UUID employeeId) {

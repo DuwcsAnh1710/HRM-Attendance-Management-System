@@ -102,6 +102,10 @@ public enum ErrorCode {
     CCCD_PROFILE_MISMATCH(1093, "CCCD details do not match the employee profile. Contact HR for review"),
     INVALID_CCCD_GENDER(1094, "Invalid gender in CCCD data"),
     INVALID_CCCD_HASH(1095, "Chip document hash must be a SHA-256 hexadecimal digest"),
+    LOGIN_RATE_LIMITED(1096, "Too many login attempts, please try again later"),
+    PASSWORD_RECOVERY_RATE_LIMITED(1097, "Too many password recovery attempts, please try again later"),
+    PASSWORD_RESET_INVALID(1098, "Password reset link is invalid or expired"),
+    NOTIFICATION_NOT_FOUND(1099, "Notification not found"),
     ;
 
     private int code;

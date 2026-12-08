@@ -1,5 +1,8 @@
 package com.example.hrms.features.leave;
 
+import com.example.hrms.features.audit.AdminAuditLogService;
+import com.example.hrms.features.notification.NotificationService;
+
 import com.example.hrms.common.exception.AppException;
 import com.example.hrms.common.exception.ErrorCode;
 import com.example.hrms.features.hr.DepartmentRepository;
@@ -51,6 +54,8 @@ import java.util.UUID;
 @Slf4j
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class LeaveService {
+    private final AdminAuditLogService audit;
+    NotificationService notifications;
 
     LeaveTypeRepository leaveTypeRepository;
     LeaveRequestRepository requestRepository;
@@ -115,12 +120,14 @@ public class LeaveService {
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
                 .build();
-        return toResponse(requestRepository.save(lr), type);
+        var saved = requestRepository.save(lr);
+        notifications.leaveSubmitted(employeeId, saved.getRequestId());
+        return toResponse(saved, type);
     }
 
     @Transactional
     public LeaveRequestResponse cancel(UUID employeeId, String requestId) {
-        LeaveRequest lr = requestRepository.findById(UUID.fromString(requestId))
+        LeaveRequest lr = requestRepository.findByIdForUpdate(UUID.fromString(requestId))
                 .orElseThrow(() -> new AppException(ErrorCode.LEAVE_REQUEST_NOT_FOUND));
         if (!lr.getEmployeeId().equals(employeeId))
             throw new AppException(ErrorCode.FORBIDDEN);
@@ -144,7 +151,7 @@ public class LeaveService {
      */
     @Transactional
     public LeaveRequestResponse decide(UUID approverId, String requestId, DecisionDto decision) {
-        LeaveRequest lr = requestRepository.findById(UUID.fromString(requestId))
+        LeaveRequest lr = requestRepository.findByIdForUpdate(UUID.fromString(requestId))
                 .orElseThrow(() -> new AppException(ErrorCode.LEAVE_REQUEST_NOT_FOUND));
         if (!"PENDING".equals(lr.getStatus()))
             throw new AppException(ErrorCode.LEAVE_ALREADY_DECIDED);
@@ -177,7 +184,9 @@ public class LeaveService {
             lr.setStatus("REJECTED");
         }
         lr.setUpdatedAt(Instant.now());
-        return toResponse(requestRepository.save(lr), typeOf(lr));
+        var saved = requestRepository.save(lr);
+        notifications.leaveDecided(saved.getEmployeeId(), saved.getRequestId(), approved);
+        return toResponse(saved, typeOf(saved));
     }
 
     /**
@@ -439,6 +448,9 @@ public class LeaveService {
                 .createdAt(Instant.now())
                 .build());
 
+        audit.record("LEAVE_BALANCE_ADJUSTED", "LEAVE_BALANCE", balance.getBalanceId(),
+                "Leave quota set by management",
+                java.util.Map.of("employeeId", employeeId, "year", year, "daysChanged", delta));
         return BalanceResponse.Entry.builder()
                 .leaveTypeId(type.getLeaveTypeId().toString())
                 .typeCode(type.getTypeCode())

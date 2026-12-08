@@ -1,16 +1,27 @@
 import { USE_MOCK } from '../config/env';
-import { apiClient, downloadCsv } from './client';
+import { apiClient, downloadCsv, revokeStoredSession } from './client';
 import { mockService } from '../mocks/mockService';
 
 export const authApi = {
   login: (payload) =>
     USE_MOCK ? mockService.login(payload) : apiClient.post('/auth/log-in', payload),
-  logout: () =>
-    USE_MOCK ? mockService.logout() : apiClient.post('/auth/log-out'),
+  logout: (sessionId) =>
+    USE_MOCK ? mockService.logout() : revokeStoredSession(sessionId),
   me: () =>
     USE_MOCK ? mockService.me() : apiClient.get('/auth/me'),
   changePassword: (payload) =>
     USE_MOCK ? mockService.changePassword(payload) : apiClient.post('/auth/change-password', payload),
+  forgotPassword: (email) => apiClient.post('/auth/forgot-password', { email }),
+  resetPassword: (token, newPassword) => apiClient.post('/auth/reset-password', { token, newPassword }),
+};
+
+export const notificationApi = {
+  getMyNotifications: ({ unreadOnly = false, page = 0, size = 20 } = {}, { signal } = {}) =>
+    apiClient.get('/me/notifications', { params: { unreadOnly, page, size }, signal }),
+  markNotificationRead: (id, { signal } = {}) =>
+    apiClient.patch(`/me/notifications/${id}/read`, undefined, { signal }),
+  markAllNotificationsRead: ({ signal } = {}) =>
+    apiClient.patch('/me/notifications/read-all', undefined, { signal }),
 };
 
 export const dashboardApi = {

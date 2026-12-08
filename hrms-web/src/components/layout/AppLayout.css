@@ -183,6 +183,7 @@
 
 .topbar-right {
   display: flex;
+  margin-inline-start: auto;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);

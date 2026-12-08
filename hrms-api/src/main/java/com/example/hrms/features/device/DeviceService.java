@@ -1,6 +1,7 @@
 package com.example.hrms.features.device;
 
 import com.example.hrms.common.exception.AppException;
+import com.example.hrms.features.audit.AdminAuditLogService;
 import com.example.hrms.common.exception.ErrorCode;
 import com.example.hrms.features.biometric.RegisteredDevice;
 import com.example.hrms.features.biometric.RegisteredDeviceRepository;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -28,6 +30,7 @@ public class DeviceService {
 
     private final RegisteredDeviceRepository devices;
     private final PermissionRepository permissions;
+    private final AdminAuditLogService audit;
 
     @Transactional(readOnly = true)
     public Page<DeviceResponse> list(UUID employeeId, DeviceStatus status, Pageable pageable, Authentication actor) {
@@ -65,7 +68,11 @@ public class DeviceService {
         if (DeviceStatus.REVOKED.name().equals(device.getStatus())) {
             throw new AppException(ErrorCode.DEVICE_ALREADY_REVOKED);
         }
-        device.setStatus(status);
+        if (!status.equals(device.getStatus())) {
+            device.setStatus(status);
+            audit.record(DeviceStatus.LOCKED.name().equals(status) ? "DEVICE_LOCKED" : "DEVICE_UNLOCKED",
+                    "REGISTERED_DEVICE", id, "Device lock status changed", Map.of("status", status));
+        }
         return summary(id, null);
     }
 
@@ -73,7 +80,12 @@ public class DeviceService {
     public DeviceResponse revoke(UUID id, Authentication actor) {
         UUID owner = ownerScope(actor, "DEVICE_WRITE");
         RegisteredDevice device = lock(id, owner);
-        device.setStatus(DeviceStatus.REVOKED.name());
+        if (!DeviceStatus.REVOKED.name().equals(device.getStatus())) {
+            device.setStatus(DeviceStatus.REVOKED.name());
+            if (owner == null) {
+                audit.record("DEVICE_REVOKED", "REGISTERED_DEVICE", id, "Device revoked by management", Map.of());
+            }
+        }
         return summary(id, owner);
     }
 

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext';
 import { useAuth } from './auth/useAuth';
 import { RequireAuth, RequirePermission } from './auth/RouteGuard';
@@ -14,6 +14,7 @@ import { DevicesPage } from './pages/DevicesPage';
 import { EmployeeDetailPage } from './pages/EmployeeDetailPage';
 import { EmployeeFormPage } from './pages/EmployeeFormPage';
 import { EmployeesPage } from './pages/EmployeesPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { LeaveApprovalPage } from './pages/LeaveApprovalPage';
 import { LeaveBalancesPage } from './pages/LeaveBalancesPage';
 import { LoginPage } from './pages/LoginPage';
@@ -23,6 +24,7 @@ import { PermissionsPage } from './pages/PermissionsPage';
 import { PersonalDashboardPage } from './pages/PersonalDashboardPage';
 import { PositionsPage } from './pages/PositionsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { ShiftsPage } from './pages/ShiftsPage';
 import { ExpiredPage, ForbiddenPage, NotFoundPage } from './pages/SystemPages';
 import { WorkLocationsPage } from './pages/WorkLocationsPage';
@@ -36,15 +38,20 @@ function HomeRedirect() {
 
 function AppRoutes() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const handleExpired = useCallback(() => {
-    navigate('/expired', { replace: true });
-  }, [navigate]);
+    if (!/^\/(login|forgot-password|reset-password)\/?$/i.test(pathname)) {
+      navigate('/login', { replace: true });
+    }
+  }, [navigate, pathname]);
 
   return (
     <AuthProvider onSessionExpired={handleExpired}>
       <Routes>
         <Route path="/" element={<HomeRedirect />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/403" element={<ForbiddenPage />} />
         <Route path="/expired" element={<ExpiredPage />} />
 

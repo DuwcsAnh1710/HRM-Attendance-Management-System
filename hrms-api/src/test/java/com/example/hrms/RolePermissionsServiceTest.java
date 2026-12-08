@@ -1,6 +1,7 @@
 package com.example.hrms;
 
 import com.example.hrms.common.exception.AppException;
+import com.example.hrms.features.audit.AdminAuditLogService;
 import com.example.hrms.common.exception.ErrorCode;
 import com.example.hrms.features.hr.DepartmentRepository;
 import com.example.hrms.features.hr.EmployeeRepository;
@@ -31,7 +32,7 @@ class RolePermissionsServiceTest {
     private final RolePermissionRepository grants = mock(RolePermissionRepository.class);
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final RbacService service = new RbacService(roles, permissions, grants, mock(EmployeeRepository.class),
-            mock(DepartmentRepository.class), mock(PositionRepository.class), jdbc);
+            mock(DepartmentRepository.class), mock(PositionRepository.class), jdbc, mock(AdminAuditLogService.class));
 
     @Test
     void adminCannotRemoveTheManagementPermission() {

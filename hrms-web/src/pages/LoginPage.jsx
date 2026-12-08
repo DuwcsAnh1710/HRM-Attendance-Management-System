@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
-import logoHrm from '../assets/logo-hrm.png';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
+import { AuthPageLayout } from '../components/layout/AuthPageLayout';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/FormControls';
 import { Banner } from '../components/ui/StateBlocks';
 import { USE_MOCK } from '../config/env';
-import './LoginPage.css';
 
 const MOCK_ACCOUNTS = [
   { label: 'Admin (admin@hrm.vn)', email: 'admin@hrm.vn' },
@@ -67,23 +66,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="login-page">
-      <div className="login-brand-panel">
-        <div className="login-logo-box">
-          <img src={logoHrm} alt="Logo HRM" className="login-logo" />
-        </div>
-        <h2 className="login-brand-title">
-          Nhân sự &amp;
-          <br />
-          Chấm công
-        </h2>
-        <p className="login-brand-sub">Không gian làm việc nội bộ</p>
-        <div className="login-brand-spacer" />
-        <hr className="sidebar-divider" />
-        <p className="login-brand-footer">HRM · Phiên bản MVP</p>
-      </div>
-
-      <main className="login-form-panel">
+    <AuthPageLayout>
         <form className="login-form-box" onSubmit={handleSubmit} noValidate>
           <div className="page-header-copy">
             <p className="page-eyebrow">TRUY CẬP HỆ THỐNG</p>
@@ -119,6 +102,8 @@ export function LoginPage() {
             Đăng nhập
           </Button>
 
+          <Link className="login-inline-link" to="/forgot-password">Quên mật khẩu?</Link>
+
           <p className="muted-note">Không đăng nhập được? Liên hệ quản trị viên nội bộ.</p>
 
           {USE_MOCK && (
@@ -145,7 +130,6 @@ export function LoginPage() {
             </div>
           )}
         </form>
-      </main>
-    </div>
+    </AuthPageLayout>
   );
 }

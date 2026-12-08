@@ -30,10 +30,13 @@ public class GlobalExceptionHandler {
         org.springframework.http.HttpStatus status = switch (errorCode) {
             case UNAUTHENTICATED -> org.springframework.http.HttpStatus.UNAUTHORIZED;
             case FORBIDDEN -> org.springframework.http.HttpStatus.FORBIDDEN;
-            case USER_NOT_EXISTED, EMPLOYEE_NOT_FOUND, LOCATION_NOT_FOUND, POLICY_NOT_FOUND, DEVICE_NOT_FOUND ->
+            case USER_NOT_EXISTED, EMPLOYEE_NOT_FOUND, LOCATION_NOT_FOUND, POLICY_NOT_FOUND, DEVICE_NOT_FOUND,
+                    NOTIFICATION_NOT_FOUND ->
                 org.springframework.http.HttpStatus.NOT_FOUND;
             case DEVICE_ALREADY_REVOKED, CCCD_NUMBER_IN_USE, CCCD_PROFILE_MISMATCH ->
                 org.springframework.http.HttpStatus.CONFLICT;
+            case LOGIN_RATE_LIMITED, PASSWORD_RECOVERY_RATE_LIMITED ->
+                org.springframework.http.HttpStatus.TOO_MANY_REQUESTS;
             default -> org.springframework.http.HttpStatus.BAD_REQUEST;
         };
         ApiResponse apiResponse = new ApiResponse();

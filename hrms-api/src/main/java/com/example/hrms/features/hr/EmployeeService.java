@@ -1,7 +1,12 @@
 package com.example.hrms.features.hr;
 
+import com.example.hrms.features.audit.AdminAuditLogService;
+import com.example.hrms.features.auth.RefreshTokenService;
+import java.util.Map;
+
 import com.example.hrms.common.exception.AppException;
 import com.example.hrms.common.exception.ErrorCode;
+import com.example.hrms.config.SecurityCacheService;
 import com.example.hrms.features.hr.dto.EmployeeCreationRequest;
 import com.example.hrms.features.hr.dto.EmployeeResponse;
 import com.example.hrms.features.hr.dto.EmployeeUpdateRequest;
@@ -46,6 +51,9 @@ public class EmployeeService {
     DepartmentRepository departmentRepository;
     PositionRepository positionRepository;
     PasswordEncoder passwordEncoder;
+    SecurityCacheService securityCacheService;
+    RefreshTokenService refreshTokens;
+    AdminAuditLogService audit;
     RoleRepository roleRepository;
     EmployeeRoleRepository employeeRoleRepository;
 
@@ -91,14 +99,16 @@ public class EmployeeService {
     public EmployeeResponse update(String id, EmployeeUpdateRequest request) {
         Employee e = employeeRepository.findByIdForUpdate(UUID.fromString(id))
                 .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
+        String previousStatus = e.getStatus();
         String cccdNumber = CccdNumberValidator.normalize(request.getCccdNumber());
+        boolean identityChanged = changed(cccdNumber, e.getCccdNumber())
+                || changed(request.getFullName(), e.getFullName())
+                || changed(request.getDateOfBirth(), e.getDateOfBirth())
+                || changed(request.getGender(), e.getGender());
         if (cccdNumber != null) {
             ensureCccdAvailable(cccdNumber, e.getEmployeeId());
         }
-        if (e.isIdentityVerified() && (changed(cccdNumber, e.getCccdNumber())
-                || changed(request.getFullName(), e.getFullName())
-                || changed(request.getDateOfBirth(), e.getDateOfBirth())
-                || changed(request.getGender(), e.getGender()))) {
+        if (e.isIdentityVerified() && identityChanged) {
             e.setIdentityVerified(false);
             e.setIdentityVerifiedAt(null);
             e.setIdentityVerificationMethod(null);
@@ -130,7 +140,13 @@ public class EmployeeService {
             e.setStatus("TERMINATED");
         }
         e.setUpdatedAt(Instant.now());
-        return toResponse(employeeRepository.saveAndFlush(e));
+        Employee saved = employeeRepository.saveAndFlush(e);
+        if (identityChanged) {
+            audit.record("EMPLOYEE_IDENTITY_UPDATED", "EMPLOYEE", saved.getEmployeeId(),
+                    "Employee identity updated by management", Map.of());
+        }
+        statusChanged(saved, previousStatus);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -251,13 +267,27 @@ public class EmployeeService {
 
     @Transactional
     public EmployeeResponse updateStatus(String id, String status) {
-        Employee e = employeeRepository.findById(UUID.fromString(id))
+        Employee e = employeeRepository.findByIdForUpdate(UUID.fromString(id))
                 .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
         if (!java.util.List.of("ACTIVE", "INACTIVE", "ON_LEAVE", "TERMINATED").contains(status))
             throw new AppException(ErrorCode.INVALID_EMPLOYEE_STATUS);
+        String previousStatus = e.getStatus();
         e.setStatus(status);
         e.setUpdatedAt(Instant.now());
-        return toResponse(employeeRepository.save(e));
+        Employee saved = employeeRepository.save(e);
+        statusChanged(saved, previousStatus);
+        return toResponse(saved);
+    }
+
+    private void statusChanged(Employee employee, String previousStatus) {
+        if (previousStatus.equals(employee.getStatus())) return;
+        UUID id = employee.getEmployeeId();
+        if (!"ACTIVE".equals(employee.getStatus())) {
+            refreshTokens.revokeAll(id);
+        }
+        securityCacheService.evictEmployeeState(id);
+        audit.record("EMPLOYEE_STATUS_CHANGED", "EMPLOYEE", id, "Employee status changed",
+                Map.of("previousStatus", previousStatus, "status", employee.getStatus()));
     }
 
     private UUID parse(String id) {

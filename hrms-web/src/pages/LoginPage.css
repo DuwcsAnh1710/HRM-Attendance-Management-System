@@ -69,6 +69,15 @@
   gap: var(--space-6);
 }
 
+.login-inline-link {
+  align-self: flex-start;
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .login-mock-box {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);

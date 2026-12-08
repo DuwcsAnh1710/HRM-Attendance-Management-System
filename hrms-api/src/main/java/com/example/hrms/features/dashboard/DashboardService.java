@@ -41,8 +41,10 @@ public class DashboardService {
                 long absent = stats.isEmpty() ? 0 : (long) stats.get(0)[2];
                 long workMinutes = stats.isEmpty() ? 0 : (long) stats.get(0)[3];
 
+                LocalDate today = LocalDate.now(AttendanceService.BUSINESS_ZONE);
+
                 List<EmployeeDashboardResponse.TodayShift> todayShifts = shiftService
-                                .getSchedule(employeeId.toString(), LocalDate.now(), LocalDate.now())
+                                .getSchedule(employeeId.toString(), today, today)
                                 .stream()
                                 .map(e -> EmployeeDashboardResponse.TodayShift.builder()
                                                 .shiftCode(e.getShiftCode())
@@ -53,17 +55,16 @@ public class DashboardService {
                                                 .build())
                                 .toList();
 
-                long pendingLeave = leaveRequestRepository.findByEmployeeIdOrderByCreatedAtDesc(employeeId).stream()
-                                .filter(r -> "PENDING".equals(r.getStatus())).count();
+                long pendingLeave = leaveRequestRepository.countByEmployeeIdAndStatus(employeeId, "PENDING");
 
                 return EmployeeDashboardResponse.builder()
-                                .today(LocalDate.now(AttendanceService.BUSINESS_ZONE))
+                                .today(today)
                                 .totalWorkDays((int) total)
                                 .lateCount((int) late)
                                 .absentCount((int) absent)
                                 .totalWorkMinutes(workMinutes)
                                 .pendingLeaveRequests((int) pendingLeave)
-                                .leaveBalances(leaveService.myBalances(employeeId, LocalDate.now().getYear())
+                                .leaveBalances(leaveService.myBalances(employeeId, today.getYear())
                                                 .getEntries().stream()
                                                 .map(e -> EmployeeDashboardResponse.BalanceEntry.builder()
                                                                 .typeCode(e.getTypeCode())

@@ -1,5 +1,7 @@
 package com.example.hrms.features.biometric;
 
+import com.example.hrms.features.audit.AdminAuditLogService;
+
 import com.example.hrms.common.exception.AppException;
 import com.example.hrms.common.exception.ErrorCode;
 import com.example.hrms.features.biometric.dto.ConsentRequest;
@@ -39,6 +41,7 @@ import java.util.stream.Collectors;
 public class BiometricService {
 
     public static final String POLICY_VERSION = "1.0";
+    private final AdminAuditLogService audit;
 
     BiometricConsentRepository consentRepository;
     EmployeeBiometricProfileRepository profileRepository;
@@ -322,7 +325,11 @@ public class BiometricService {
     public int revokeEmployeeProfile(UUID employeeId, UUID actorId, String reason) {
         lockEmployee(employeeId);
         var profile = profileRepository.findActiveProfile(employeeId);
-        profile.ifPresent(p -> revoke(p, actorId, reason));
+        profile.ifPresent(p -> {
+            revoke(p, actorId, reason);
+            audit.record("BIOMETRIC_REVOKED", "EMPLOYEE", employeeId, "Biometric profile revoked by management",
+                    java.util.Map.of("profileId", p.getProfileId()));
+        });
         return profile.isPresent() ? 1 : 0;
     }
 
@@ -334,6 +341,10 @@ public class BiometricService {
         }
         var profiles = profileRepository.findByEmployeeIdAndStatusIn(employeeId, List.of("REVOKED", "EXPIRED", "REPLACED"));
         profiles.forEach(profile -> purge(profile, actorId, "purged by administrator"));
+        if (!profiles.isEmpty()) {
+            audit.record("BIOMETRIC_PURGED", "EMPLOYEE", employeeId, "Biometric profiles purged by management",
+                    java.util.Map.of("count", profiles.size()));
+        }
         return profiles.size();
     }
 

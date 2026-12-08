@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiErrorType, getStoredToken, setStoredToken, setUnauthorizedHandler } from '../api/client';
+import {
+  ApiErrorType, getStoredSession, getStoredToken, setStoredSession,
+  setTokenRotatedHandler, setUnauthorizedHandler,
+} from '../api/client';
 import { authApi } from '../api/services';
 import { AuthContext } from './useAuth';
 
@@ -9,22 +12,27 @@ export function AuthProvider({ children, onSessionExpired }) {
   const [loading, setLoading] = useState(() => Boolean(getStoredToken()));
   const [authError, setAuthError] = useState('');
   const [retryTick, setRetryTick] = useState(0);
+  const hasToken = Boolean(token);
 
   const clearSession = useCallback(() => {
-    setStoredToken(null);
+    setStoredSession(null);
     setToken(null);
     setUser(null);
     setAuthError('');
   }, []);
 
   useEffect(() => {
+    setTokenRotatedHandler(setToken);
     setUnauthorizedHandler(() => {
       clearSession();
       if (typeof onSessionExpired === 'function') {
         onSessionExpired();
       }
     });
-    return () => setUnauthorizedHandler(null);
+    return () => {
+      setTokenRotatedHandler(null);
+      setUnauthorizedHandler(null);
+    };
   }, [clearSession, onSessionExpired]);
 
   const refreshMe = useCallback(async () => {
@@ -40,7 +48,7 @@ export function AuthProvider({ children, onSessionExpired }) {
 
   useEffect(() => {
     let active = true;
-    if (!token) {
+    if (!hasToken) {
       setLoading(false);
       setAuthError('');
       return undefined;
@@ -71,7 +79,7 @@ export function AuthProvider({ children, onSessionExpired }) {
     return () => {
       active = false;
     };
-  }, [token, retryTick, clearSession]);
+  }, [hasToken, retryTick, clearSession]);
 
   const login = useCallback(async ({ username, password }) => {
     const res = await authApi.login({ username, password });
@@ -79,7 +87,7 @@ export function AuthProvider({ children, onSessionExpired }) {
     if (!jwt) {
       throw new Error('Không nhận được token xác thực.');
     }
-    setStoredToken(jwt);
+    setStoredSession(jwt, res.refreshToken);
     setToken(jwt);
     const profile = await authApi.me();
     setUser(profile);
@@ -88,14 +96,16 @@ export function AuthProvider({ children, onSessionExpired }) {
   }, []);
 
   const logout = useCallback(async () => {
+    const session = getStoredSession();
     try {
-      if (getStoredToken()) {
-        await authApi.logout();
+      if (session) {
+        await authApi.logout(session.id);
       }
     } catch {
       // ignore logout network errors when clearing client state
     } finally {
-      clearSession();
+      const current = getStoredSession();
+      if (!current || current.id === session?.id) clearSession();
     }
   }, [clearSession]);
 

@@ -45,6 +45,12 @@ export function Icon({ name, size = 20, className = '' }) {
           <path d="M10 5.833V10L12.5 11.667" {...stroke} />
         </svg>
       );
+    case 'bell':
+      return (
+        <svg aria-hidden="true" {...common}>
+          <path d="M4 14.5H16L14.5 12.5V8a4.5 4.5 0 0 0-9 0v4.5L4 14.5Z M8.5 17a1.7 1.7 0 0 0 3 0" {...stroke} />
+        </svg>
+      );
     case 'calendar':
       return (
         <svg aria-hidden="true" {...common}>

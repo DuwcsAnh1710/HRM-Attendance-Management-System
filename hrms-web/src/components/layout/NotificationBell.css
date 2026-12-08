@@ -1,0 +1,138 @@
+.notification-bell {
+  position: relative;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+.notification-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--ink);
+}
+
+.notification-trigger:hover,
+.notification-trigger[aria-expanded='true'] {
+  background: var(--brand-soft);
+}
+
+.notification-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  padding: 2px 4px;
+  border: 1px solid var(--white);
+  border-radius: 12px;
+  background: var(--danger);
+  color: var(--white);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.notification-popover {
+  position: absolute;
+  z-index: 25;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline-end: 0;
+  display: grid;
+  width: min(25rem, calc(100vw - 2 * var(--space-4)));
+  max-height: min(32rem, calc(100dvh - 9rem));
+  grid-template-rows: auto auto;
+  grid-auto-rows: minmax(0, 1fr);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.notification-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.notification-heading h2 {
+  font-size: 15px;
+}
+
+.notification-state,
+.notification-popover > .banner {
+  margin: var(--space-3);
+}
+
+.notification-state,
+.notification-time {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.notification-list {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.notification-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.notification-item {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 8px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 0;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 13px;
+  text-align: start;
+}
+
+.notification-item:hover:not(:disabled) {
+  background: var(--paper);
+}
+
+.notification-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.notification-copy {
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.notification-dot {
+  width: 8px;
+  height: 8px;
+  margin-block-start: 5px;
+  border-radius: 50%;
+}
+
+.notification-dot--unread {
+  background: var(--brand);
+}
+
+.notification-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

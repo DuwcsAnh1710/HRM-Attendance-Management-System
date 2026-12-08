@@ -7,7 +7,7 @@ Backend cho hệ thống quản lý nhân sự & chấm công theo **HRMS Physic
 - Java 21 / Spring Boot 4
 - Spring Data JPA / Spring Security (JWT + RBAC theo permission code)
 - PostgreSQL 18 (Docker: `hrms-postgres`)
-- Flyway migrations (V1–V14, `ddl-auto=validate`)
+- Flyway migrations (V1–V16, `ddl-auto=validate`)
 - springdoc-openapi (Swagger UI, bearer JWT)
 
 ## Setup
@@ -44,7 +44,7 @@ Context path: `/api` — Swagger: `http://localhost:8080/api/swagger-ui.html`
 
 ## Database / Flyway
 
-- `ddl-auto=validate` — Hibernate chỉ validate; mọi thay đổi schema qua Flyway (V1–V14).
+- `ddl-auto=validate` — Hibernate chỉ validate; mọi thay đổi schema qua Flyway (V1–V16).
 - Backup trước mỗi migration phase trong `backups/` (pg_dump custom format).
 
 ### Chạy test cục bộ
@@ -61,6 +61,20 @@ $env:JAVA_TOOL_OPTIONS = '-Duser.timezone=Asia/Ho_Chi_Minh'
 
 Flyway tạo schema và seed admin test cùng cấu hình chấm công từ V4 và V6.
 Đặt `DB_USERNAME` và `DB_PASSWORD` nếu thông tin kết nối khác cấu hình cục bộ.
+
+### Phiên đăng nhập và audit quản trị
+
+- `POST /api/auth/log-in` giữ `result.token` và thêm `result.refreshToken` cùng `result.refreshTokenExpiresAt`.
+- `POST /api/auth/refresh` nhận `{"refreshToken":"..."}` và cấp cặp token mới. Client cần lưu token mới sau mỗi lần refresh và tuần tự hóa các lần gọi refresh của cùng một phiên. `APP_JWT_REFRESH_EXPIRATION` đặt hạn refresh tính bằng mili giây, mặc định `604800000` (7 ngày).
+- `POST /api/auth/log-out` và alias `/api/auth/logout` chấp nhận cùng JSON tùy chọn để thu hồi refresh token của tài khoản đang đăng xuất.
+- `GET /api/admin/audit-logs` hỗ trợ `page`, `size`, `action`, `actorEmployeeId`, `targetType`, `fromDate` và `toDate`. Hai mốc ngày dùng `YYYY-MM-DD`, tính theo `Asia/Ho_Chi_Minh` và bao gồm cả ngày cuối.
+
+### Khôi phục mật khẩu và thông báo
+
+- `POST /api/auth/forgot-password` nhận `{"email":"..."}`. Email có liên kết `/reset-password?token=...` trên frontend. Token có hiệu lực 15 phút và dùng được một lần.
+- `POST /api/auth/reset-password` nhận `{"token":"...","newPassword":"..."}`. Đổi mật khẩu thành công sẽ thu hồi refresh token và vô hiệu các access token được cấp trước đó.
+- `GET /api/me/notifications` nhận `unreadOnly`, `page`, `size` và trả `content`, `unreadCount`, `totalElements`. Đánh dấu đã đọc qua `PATCH /api/me/notifications/{id}/read` hoặc `PATCH /api/me/notifications/read-all`.
+- SMTP mặc định chạy log-only. Để bật gửi thật, đặt `MAIL_ENABLED=true`, `MAIL_FROM`, `APP_FRONTEND_BASE_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH` và `SMTP_STARTTLS` theo SMTP của môi trường. Các tác vụ gửi email chạy sau khi giao dịch đã commit.
 
 ## Secrets
 

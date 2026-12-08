@@ -2,6 +2,7 @@ package com.example.hrms.features.auth;
 
 import com.example.hrms.common.exception.AppException;
 import com.example.hrms.common.exception.ErrorCode;
+import com.example.hrms.config.SecurityCacheService;
 import com.example.hrms.common.request.AuthenticationRequest;
 import com.example.hrms.common.request.IntrospectRequest;
 import com.example.hrms.common.response.IntrospectResponse;
@@ -30,7 +31,6 @@ import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -38,7 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.text.ParseException;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
@@ -58,6 +57,8 @@ public class AuthenticationService {
     PermissionRepository permissionRepository;
     PasswordEncoder passwordEncoder;
     InvalidatedTokenRepository invalidatedTokenRepository;
+    SecurityCacheService securityCacheService;
+    RefreshTokenService refreshTokens;
 
     @NonFinal
     @Value("${app.jwt.secret}")
@@ -67,9 +68,10 @@ public class AuthenticationService {
     @Value("${app.jwt.expiration:3600000}")
     long expirationMillis;
 
-    public AuthenticationResponse authenticate(AuthenticationRequest request) {
+    @Transactional
+    public AuthenticationResponse authenticate(AuthenticationRequest request, String userAgent, String ipAddress) {
         // legacy login (legacy_users) replaced by employees.email per M1 decision.
-        var employee = employeeRepository.findByEmailIgnoreCase(request.getUsername())
+        var employee = employeeRepository.findByEmailForUpdate(request.getUsername())
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
 
         if (!"ACTIVE".equals(employee.getStatus()))
@@ -78,10 +80,39 @@ public class AuthenticationService {
         if (!passwordEncoder.matches(request.getPassword(), employee.getPasswordHash()))
             throw new AppException(ErrorCode.UNAUTHENTICATED);
 
-        var token = generateToken(employee);
+        return session(employee, refreshTokens.issue(employee.getEmployeeId(), userAgent, ipAddress, Instant.now()));
+    }
+
+    @Transactional
+    public Optional<AuthenticationResponse> refresh(String raw, String userAgent, String ipAddress) {
+        if (raw == null) return Optional.empty();
+        String hash = RefreshTokenService.hash(raw);
+        var employee = refreshTokens.owner(hash).flatMap(employeeRepository::findByIdForUpdate);
+        if (employee.isEmpty()) return Optional.empty();
+
+        var token = refreshTokens.find(hash);
+        if (token.isEmpty()) return Optional.empty();
+        UUID employeeId = employee.get().getEmployeeId();
+        if (token.get().revoked()) {
+            refreshTokens.revokeAll(employeeId);
+            // The HTTP layer reports 401 after this transaction commits the revocation.
+            return Optional.empty();
+        }
+        Instant now = Instant.now();
+        if (!token.get().expiresAt().isAfter(now) || !"ACTIVE".equals(employee.get().getStatus())) {
+            return Optional.empty();
+        }
+        var replacement = refreshTokens.issue(employeeId, userAgent, ipAddress, now);
+        refreshTokens.replace(hash, replacement.token(), now);
+        return Optional.of(session(employee.get(), replacement));
+    }
+
+    private AuthenticationResponse session(Employee employee, RefreshTokenService.Issued refresh) {
         return AuthenticationResponse.builder()
-                .token(token)
+                .token(generateToken(employee))
                 .authenticated(true)
+                .refreshToken(refresh.token())
+                .refreshTokenExpiresAt(refresh.expiresAt())
                 .build();
     }
 
@@ -97,19 +128,17 @@ public class AuthenticationService {
         return IntrospectResponse.builder().valid(verified).build();
     }
 
-    public void logout(String bearerToken) throws ParseException, JOSEException {
+    @Transactional(rollbackFor = {ParseException.class, JOSEException.class})
+    public void logout(String bearerToken, String refreshToken) throws ParseException, JOSEException {
         var signedJWT = verifyToken(bearerToken);
         String jti = signedJWT.getJWTClaimsSet().getJWTID();
         Date expiry = signedJWT.getJWTClaimsSet().getExpirationTime();
-        InvalidatedToken invalidated = InvalidatedToken.builder()
-                .id(jti)
-                .expiryTime(expiry.toInstant())
-                .build();
-        try {
-            invalidatedTokenRepository.save(invalidated);
-        } catch (DataIntegrityViolationException ignored) {
-            // token already invalidated
+        if (refreshToken != null) {
+            UUID owner = employeeId(signedJWT);
+            employeeRepository.findByIdForUpdate(owner).ifPresent(employee -> refreshTokens.revoke(owner, refreshToken));
         }
+        invalidatedTokenRepository.markInvalidated(jti, expiry.toInstant());
+        securityCacheService.markTokenInvalidated(jti);
     }
 
     private SignedJWT verifyToken(String token) throws JOSEException, ParseException {
@@ -140,10 +169,12 @@ public class AuthenticationService {
      */
     private boolean issuedBeforePasswordChange(SignedJWT signedJWT, UUID employeeId) {
         try {
-            Date issuedAt = signedJWT.getJWTClaimsSet().getIssueTime();
+            var claims = signedJWT.getJWTClaimsSet();
+            Long issuedAtMillis = claims.getLongClaim("iat_ms");
+            Date issuedAt = issuedAtMillis == null ? claims.getIssueTime() : new Date(issuedAtMillis);
             return employeeRepository.findById(employeeId)
                     .map(Employee::getPasswordChangedAt)
-                    .map(pc -> issuedAt != null && issuedAt.before(Date.from(pc)))
+                    .map(pc -> issuedAt != null && issuedAt.toInstant().isBefore(pc))
                     .orElse(false);
         } catch (java.text.ParseException e) {
             return false;
@@ -206,13 +237,15 @@ public class AuthenticationService {
     public void changePassword(ChangePasswordRequest request) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         UUID employeeId = UUID.fromString(auth.getName());
-        var employee = employeeRepository.findById(employeeId)
+        var employee = employeeRepository.findByIdForUpdate(employeeId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
         if (!passwordEncoder.matches(request.getOldPassword(), employee.getPasswordHash()))
             throw new AppException(ErrorCode.UNAUTHENTICATED);
         employee.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         employee.setPasswordChangedAt(Instant.now());
         employeeRepository.save(employee);
+        refreshTokens.revokeAll(employeeId);
+        securityCacheService.evictEmployeeState(employeeId);
     }
 
     private String generateToken(Employee employee) {
@@ -224,11 +257,14 @@ public class AuthenticationService {
                 .flatMap(Optional::stream)
                 .map(r -> r.getRoleCode())
                 .toList();
+        Instant now = Instant.now();
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .subject(employee.getEmployeeId().toString())
                 .issuer("hrms-api")
-                .issueTime(new Date())
-                .expirationTime(new Date(Instant.now().plusMillis(expirationMillis).toEpochMilli()))
+                .issueTime(Date.from(now))
+                // NumericDate uses seconds, so retain precision for password revocation.
+                .claim("iat_ms", now.toEpochMilli())
+                .expirationTime(Date.from(now.plusMillis(expirationMillis)))
                 .jwtID(UUID.randomUUID().toString())
                 .claim("scope", String.join(" ", permissions))
                 .claim("roles", String.join(" ", roles))

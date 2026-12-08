@@ -13,6 +13,10 @@ import java.util.UUID;
 public interface EmployeeRepository extends JpaRepository<Employee, UUID>, JpaSpecificationExecutor<Employee> {
     Optional<Employee> findByEmailIgnoreCase(String email);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Employee e where lower(e.email) = lower(:email)")
+    Optional<Employee> findByEmailForUpdate(@Param("email") String email);
+
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByEmployeeCode(String employeeCode);

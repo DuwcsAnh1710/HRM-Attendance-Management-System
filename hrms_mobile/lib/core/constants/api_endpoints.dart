@@ -4,7 +4,8 @@ class ApiEndpoints {
 
   // Auth (M1)
   static const String login = '/auth/log-in';
-  static const String logout = '/auth/log-out';
+  static const String refresh = '/auth/refresh';
+  static const String logout = '/auth/logout';
   static const String me = '/auth/me';
   static const String changePassword = '/auth/change-password';
   static const String nfcIdentity = '/me/identity/nfc';
