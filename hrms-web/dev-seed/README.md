@@ -1,6 +1,6 @@
 # Bộ dữ liệu mẫu phát triển (`hrms-web/dev-seed`)
 
-Thư mục này chứa kịch bản nạp dữ liệu test liên kết cho hệ thống HRM & Attendance trên `hrms-api` thật (`VITE_USE_MOCK=false`), không chỉnh sửa mã nguồn backend hay schema Flyway.
+Thư mục này chứa kịch bản tạo dữ liệu demo cho `hrms-api` thật với `VITE_USE_MOCK=false`. Dùng để trình diễn dashboard, phân quyền, chấm công và nghỉ phép. Flyway tạo schema trước khi chạy seed. CI vẫn dùng dữ liệu kiểm thử riêng.
 
 ## Nguyên tắc an toàn
 
@@ -15,13 +15,27 @@ Thư mục này chứa kịch bản nạp dữ liệu test liên kết cho hệ 
 |---|---|---|
 | `SEED_CONFIRM` | *(bắt buộc)* | Phải đặt `yes` mới cho phép ghi hoặc `--reset`. |
 | `API_BASE` | `http://localhost:8081/api` | URL gốc của `hrms-api` (chỉ chấp nhận `localhost` / `127.0.0.1`). |
-| `ADMIN_EMAIL` | `admin@hrms.local` | Tài khoản Admin dùng để tạo tổ chức, nhân viên, ca và cấp phép. |
-| `ADMIN_PASSWORD` | `Admin@12345` | Mật khẩu tài khoản Admin gốc. |
+| `ADMIN_EMAIL` | `admin@hrms.local` | Email tài khoản Admin có sẵn trên DB đang chạy. |
+| `ADMIN_PASSWORD` | `Admin@12345` | Mật khẩu tương ứng của tài khoản Admin trên DB demo. |
 | `DEMO_PASSWORD` | `Demo@12345` | Mật khẩu chung cho toàn bộ tài khoản `@demo.hrms.local`. |
+| `PG_CONTAINER`, `PG_USER`, `PG_DB` | `hrms-postgres`, `hrms_user`, `hrms_db` | Đích PostgreSQL local cho tác vụ SQL của script. Đồng bộ các tham số của lệnh `docker exec` bên dưới nếu thay đổi đích. |
 
 ## Thứ tự lệnh khởi tạo
 
-Yêu cầu: container `hrms-postgres` và backend `hrms-api` (`http://localhost:8081`) đang chạy.
+Chạy các lệnh từ thư mục gốc. Khởi động stack development và đợi API health báo `UP`. Nếu dùng DB demo trắng, cấu hình `FLYWAY_ADMIN_EMAIL` và `FLYWAY_ADMIN_PASSWORD_HASH` trước lần khởi động đầu. Đặt `ADMIN_EMAIL` và `ADMIN_PASSWORD` theo tài khoản vừa tạo.
+
+Kịch bản GPS cần `LOC_HQ` và `POL_DEFAULT` có geofence. Với DB trắng, có thể bật `FLYWAY_SEED_LOCATION=true` trong môi trường API trước khi Flyway chạy V6. Khi dùng Compose, thêm biến này vào môi trường của service `hrms-api` qua file override local. Với DB đã chạy V6, cấu hình địa điểm và policy qua màn hình quản trị.
+
+Ví dụ tạo `docker-compose.override.yml` ở thư mục gốc của môi trường demo trắng. Compose sẽ tự đọc file này khi chạy `docker compose --profile full up -d --build`.
+
+```yaml
+services:
+  hrms-api:
+    environment:
+      FLYWAY_SEED_LOCATION: "true"
+```
+
+Sau khi nạp `history.sql`, khởi động lại API dev và đợi health báo `UP`. SQL gán role trực tiếp nên cache quyền có thể vẫn giữ quyền cũ từ bước setup và làm thao tác duyệt nghỉ trả HTTP 403.
 
 ### Windows PowerShell 5.1
 
@@ -32,8 +46,10 @@ node hrms-web\dev-seed\seed.mjs --step=setup
 
 # Bước 2: Gán role ADMIN/HR/MANAGER + nạp lịch sử chấm công 30 ngày & trạng thái hôm nay bằng SQL
 Get-Content -Raw -Encoding UTF8 "hrms-web\dev-seed\history.sql" | docker exec -i hrms-postgres psql -U hrms_user -d hrms_db -v ON_ERROR_STOP=1
+docker compose --profile full restart hrms-api
 
 # Bước 3: Tạo & xử lý đơn nghỉ phép, điều chỉnh công, check-in live + lần chấm công thất bại qua REST API
+# Chờ API health báo UP trước khi chạy.
 $env:SEED_CONFIRM = "yes"
 node hrms-web\dev-seed\seed.mjs --step=workflows
 ```
@@ -43,10 +59,14 @@ node hrms-web\dev-seed\seed.mjs --step=workflows
 ```bash
 SEED_CONFIRM=yes node hrms-web/dev-seed/seed.mjs --step=setup
 docker exec -i hrms-postgres psql -U hrms_user -d hrms_db -v ON_ERROR_STOP=1 < hrms-web/dev-seed/history.sql
+docker compose --profile full restart hrms-api
+# Chờ API health báo UP trước khi chạy.
 SEED_CONFIRM=yes node hrms-web/dev-seed/seed.mjs --step=workflows
 ```
 
 Sau khi đã chạy đủ 3 bước, những lần chạy lại `SEED_CONFIRM=yes node hrms-web/dev-seed/seed.mjs` sẽ tự nhận diện `DEMO_MGR_IT` đã có role `MANAGER` và chạy idempotent cả `setup` lẫn `workflows` mà không tạo trùng.
+
+Ngày 08/12/2026, cả ba bước chạy thành công trên PostgreSQL trắng theo cấu hình trên. Kết quả gồm 13 nhân viên demo, các trạng thái đơn nghỉ và điều chỉnh công, một check-in thành công, một lần bị chặn ngoài geofence và một lần bị chặn do sai số GPS.
 
 ## Cách reset dữ liệu DEMO
 
@@ -61,7 +81,7 @@ node hrms-web\dev-seed\seed.mjs --reset
 
 | Mã NV | Họ tên | Email | Vai trò | Phòng ban / Chức vụ | Màn hình & kịch bản nên thử |
 |---|---|---|---|---|---|
-| `EMP_ADMIN` *(gốc)* | System Administrator | `admin@hrms.local` *(gốc: `Admin@12345`)* | `ADMIN` | — | Tài khoản admin gốc do hệ thống tạo |
+| `EMP_ADMIN` *(gốc)* | System Administrator | Email theo cấu hình Flyway | `ADMIN` | — | Tài khoản quản trị tạo trước khi chạy seed |
 | `DEMO_ADMIN` | Lê Đức Anh | `admin@demo.hrms.local` | `ADMIN` + `EMPLOYEE` | Công nghệ thông tin / Trưởng nhóm | Toàn quyền quản trị (`/dashboard`, `/departments`, `/positions`, `/accounts`, `/approval`, `/attendance`) |
 | `DEMO_HR01` | Trần Vĩ Ân | `hr@demo.hrms.local` | `HR` + `EMPLOYEE` | Nhân sự / Chuyên viên nhân sự | Dashboard HR, quản lý hồ sơ `/employees`, xem đơn nghỉ & chấm công cá nhân (`/clock`, `/myleave`) |
 | `DEMO_MGR_IT` | Nguyễn Thị Phương Anh | `manager.it@demo.hrms.local` | `MANAGER` + `EMPLOYEE` | Công nghệ thông tin / Trưởng nhóm | `/dashboard`, `/approval` (duyệt đơn nghỉ, kiểm tra **chặn tự duyệt** đơn của chính mình), `/attendance` (duyệt điều chỉnh công) |

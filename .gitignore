@@ -14,10 +14,12 @@ target/
 
 # Secrets — NEVER commit
 .env
+.env.prod
 *.env.local
 
 # Database dumps (contain data; keep out of git)
 *.dump
+deploy/backups/
 
 # Logs
 *.log

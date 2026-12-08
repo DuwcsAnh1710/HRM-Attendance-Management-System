@@ -1,0 +1,13 @@
+**
+!hrms-web/
+!hrms-web/package.json
+!hrms-web/package-lock.json
+!hrms-web/index.html
+!hrms-web/vite.config.js
+!hrms-web/src/
+!hrms-web/src/**
+!hrms-web/public/
+!hrms-web/public/**
+!deploy/
+!deploy/nginx/
+!deploy/nginx/default.conf

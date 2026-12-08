@@ -1,5 +1,5 @@
-# Launch Screen Assets
+# Ảnh màn hình khởi động iOS
 
-You can customize the launch screen with your own desired assets by replacing the image files in this directory.
+Image set này thuộc asset catalog của iOS Runner. Để thay ảnh launch, mở `ios/Runner.xcworkspace` trên macOS, chọn `Runner/Assets.xcassets/LaunchImage` trong Xcode và cập nhật các ảnh theo scale khai báo trong `Contents.json`.
 
-You can also do it by opening your Flutter project's Xcode project with `open ios/Runner.xcworkspace`, selecting `Runner/Assets.xcassets` in the Project Navigator and dropping in the desired images.
+Phạm vi kiểm thử và tính năng mobile nằm trong [README HRMS Mobile](../../../../README.md). Luồng CCCD NFC hiện dùng native bridge Android.

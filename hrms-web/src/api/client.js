@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { API_BASE_URL } from '../config/env.js';
 import { mapApiErrorMessage } from './errorMessages.js';
 
 export const TOKEN_STORAGE_KEY = 'hrms_token';
@@ -89,7 +90,7 @@ export function ignoreForbidden(promise, fallback = null) {
 }
 
 const clientOptions = {
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',

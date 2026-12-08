@@ -1,0 +1,127 @@
+services:
+  face-service:
+    build: ./face-service
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      FACE_API_KEY: ${FACE_SERVICE_API_KEY:?Set FACE_SERVICE_API_KEY in .env.prod}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-opencv_sface}
+      MODEL_DIR: /app/models
+      YUNET_MODEL_FILE: ${YUNET_MODEL_FILE:-face_detection_yunet_2023mar.onnx}
+      SFACE_MODEL_FILE: ${SFACE_MODEL_FILE:-face_recognition_sface_2021dec.onnx}
+      PREPROCESSING_VERSION: ${PREPROCESSING_VERSION:-yunet-align-v1}
+      FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-0.363}
+      THRESHOLD_VERSION: ${THRESHOLD_VERSION:-sface-cosine-v1}
+      LIVENESS_MODE: ${LIVENESS_MODE:-not_implemented}
+      RATE_LIMIT_PER_MINUTE: ${FACE_RATE_LIMIT_PER_MINUTE:-120}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS --max-time 4 http://127.0.0.1:8001/internal/v1/health | grep -Eq '"model_loaded"[[:space:]]*:[[:space:]]*true'
+      interval: 20s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  hrms-api:
+    build: ./hrms-api
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Ho_Chi_Minh
+      # Only enable forwarded-header handling behind a trusted proxy.
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      DB_URL: ${DB_URL:?Set DB_URL in .env.prod}
+      DB_USERNAME: ${DB_USERNAME:-hrms_user}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.prod}
+      SHOW_SQL: ${SHOW_SQL:-false}
+      SPRING_FLYWAY_ENABLED: ${SPRING_FLYWAY_ENABLED:-true}
+      SPRING_FLYWAY_BASELINE_ON_MIGRATE: ${SPRING_FLYWAY_BASELINE_ON_MIGRATE:-false}
+      FLYWAY_ADMIN_EMAIL: ${FLYWAY_ADMIN_EMAIL:-}
+      FLYWAY_ADMIN_PASSWORD_HASH: ${FLYWAY_ADMIN_PASSWORD_HASH:-}
+      FLYWAY_SEED_LOCATION: ${FLYWAY_SEED_LOCATION:-false}
+      FLYWAY_DEFAULT_LAT: ${FLYWAY_DEFAULT_LAT:-10.775900}
+      FLYWAY_DEFAULT_LNG: ${FLYWAY_DEFAULT_LNG:-106.701800}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env.prod}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-3600000}
+      APP_JWT_REFRESH_EXPIRATION: ${APP_JWT_REFRESH_EXPIRATION:-604800000}
+      APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:?Set public web origins in .env.prod}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
+      SECURITY_CACHE_TTL_SECONDS: ${SECURITY_CACHE_TTL_SECONDS:-180}
+      SECURITY_CACHE_MAX_SIZE: ${SECURITY_CACHE_MAX_SIZE:-10000}
+      LOGIN_RATE_LIMIT_ENABLED: ${LOGIN_RATE_LIMIT_ENABLED:-true}
+      LOGIN_RATE_LIMIT_MAX_ATTEMPTS: ${LOGIN_RATE_LIMIT_MAX_ATTEMPTS:-10}
+      LOGIN_RATE_LIMIT_WINDOW_SECONDS: ${LOGIN_RATE_LIMIT_WINDOW_SECONDS:-300}
+      TOKEN_CLEANUP_CRON: ${TOKEN_CLEANUP_CRON:-0 0 3 * * *}
+      SCHEDULING_ENABLED: ${SCHEDULING_ENABLED:-true}
+      UPLOAD_DIR: /app/uploads
+      BIOMETRIC_ENC_KEY: ${BIOMETRIC_ENC_KEY:?Set BIOMETRIC_ENC_KEY in .env.prod}
+      BIOMETRIC_KEY_VERSION: ${BIOMETRIC_KEY_VERSION:-v1}
+      FACE_SERVICE_URL: ${FACE_SERVICE_URL:-http://face-service:8001}
+      FACE_SERVICE_API_KEY: ${FACE_SERVICE_API_KEY:?Set FACE_SERVICE_API_KEY in .env.prod}
+      FACE_SERVICE_TIMEOUT_MS: ${FACE_SERVICE_TIMEOUT_MS:-5000}
+      APP_FRONTEND_BASE_URL: ${APP_FRONTEND_BASE_URL:?Set the public frontend URL in .env.prod}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@hrms.local}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    volumes:
+      - uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:8080/api/actuator/health"]
+      interval: 20s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+
+  postgres:
+    image: postgres:18
+    profiles: [db]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      POSTGRES_INITDB_ARGS: "-c timezone=Asia/Ho_Chi_Minh"
+      POSTGRES_DB: ${POSTGRES_DB:-hrms_db}
+      POSTGRES_USER: ${POSTGRES_USER:-hrms_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-${DB_PASSWORD}}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build:
+      context: .
+      dockerfile: hrms-web/Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+    profiles: [web, tunnel]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      HRMS_API_UPSTREAM: ${HRMS_API_UPSTREAM:-http://hrms-api:8080}
+    ports:
+      - "${WEB_BIND_ADDRESS:-0.0.0.0}:${WEB_HTTP_PORT:-80}:80"
+      # For container-terminated TLS, mount an SSL listener and certificates,
+      # then publish 443:443. An external TLS proxy can forward to port 80.
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN:-}"]
+    depends_on:
+      - web
+
+volumes:
+  pgdata:
+  uploads:
