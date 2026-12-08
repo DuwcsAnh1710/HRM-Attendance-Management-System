@@ -51,7 +51,7 @@ class AttendanceHistoryScreen extends ConsumerWidget {
               ...data.records.map(
                 (r) => Card(
                   child: ListTile(
-                    title: Text('${r.workDate} • ${r.status}'),
+                    title: Text('${DateFormatter.formatIsoDate(r.workDate)} • ${r.status}'),
                     subtitle: Text(
                       'Vào: ${DateFormatter.formatIsoTimeToHm(r.firstCheckIn)}  |  '
                       'Ra: ${DateFormatter.formatIsoTimeToHm(r.lastCheckOut)}\n'
@@ -108,7 +108,7 @@ class AttendanceHistoryScreen extends ConsumerWidget {
     final submitted = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Điều chỉnh công ${record.workDate}'),
+        title: Text('Điều chỉnh công ${DateFormatter.formatIsoDate(record.workDate)}'),
         content: TextField(
           controller: reasonController,
           maxLines: 3,

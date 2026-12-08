@@ -120,7 +120,9 @@ class LeaveScreen extends ConsumerWidget {
                             ],
                           ),
                           const SizedBox(height: 4),
-                          Text('${req.startDate} → ${req.endDate}'),
+                          Text(
+                            '${DateFormatter.formatIsoDate(req.startDate)} → ${DateFormatter.formatIsoDate(req.endDate)}',
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             req.reason,
@@ -227,7 +229,7 @@ class LeaveScreen extends ConsumerWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.date_range),
-                        label: Text('Từ: ${DateFormatter.formatDate(startDate)}'),
+                        label: Text('Từ: ${DateFormatter.formatDisplayDate(startDate)}'),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: ctx,
@@ -248,7 +250,7 @@ class LeaveScreen extends ConsumerWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.date_range),
-                        label: Text('Đến: ${DateFormatter.formatDate(endDate)}'),
+                        label: Text('Đến: ${DateFormatter.formatDisplayDate(endDate)}'),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: ctx,

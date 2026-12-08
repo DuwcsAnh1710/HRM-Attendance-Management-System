@@ -38,7 +38,7 @@ class ShiftScheduleScreen extends ConsumerWidget {
               ),
               Expanded(
                 child: Text(
-                  '${DateFormatter.formatDate(start)} → ${DateFormatter.formatDate(end)}',
+                  '${DateFormatter.formatDisplayDate(start)} → ${DateFormatter.formatDisplayDate(end)}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
@@ -75,7 +75,7 @@ class ShiftScheduleScreen extends ConsumerWidget {
                     return Card(
                       child: ListTile(
                         leading: const Icon(Icons.calendar_today_outlined, color: Colors.indigo),
-                        title: Text('${item.workDate} • ${item.shiftName}'),
+                        title: Text('${DateFormatter.formatIsoDate(item.workDate)} • ${item.shiftName}'),
                         subtitle: Text(
                           '${DateFormatter.shortTime(item.startTime)} - ${DateFormatter.shortTime(item.endTime)}'
                           '${item.isOvernight ? ' (Ca qua ngày)' : ''}',
