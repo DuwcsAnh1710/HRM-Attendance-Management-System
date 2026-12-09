@@ -12,6 +12,7 @@ FROM employees e
 JOIN (VALUES
   ('DEMO_ADMIN', 'ADMIN'),
   ('DEMO_HR01', 'HR'),
+  ('DEMO_HR02', 'HR'),
   ('DEMO_MGR_IT', 'MANAGER'),
   ('DEMO_MGR_SALES', 'MANAGER')
 ) AS m(emp_code, role_code)
@@ -424,5 +425,130 @@ WHERE e.employee_code LIKE 'DEMO_%'
   AND ca.result_status = 'SUCCESS'
   AND ca.attendance_id IS NOT NULL
 ON CONFLICT (attempt_id) DO NOTHING;
+
+-- 7. CCCD identity verification details (V13 fields) for DEMO enterprise accounts
+UPDATE employees e
+SET
+  nationality = 'Việt Nam',
+  place_of_origin = v.origin,
+  permanent_address = v.perm_addr,
+  cccd_issue_date = v.issue_dt,
+  cccd_expiry_date = v.expiry_dt,
+  identity_verified = TRUE,
+  identity_verified_at = now() - interval '15 days',
+  identity_verification_method = 'NFC'
+FROM (VALUES
+  ('DEMO_ADMIN',     'Quận 1, TP. Hồ Chí Minh',      '12 Nguyễn Huệ, Bến Nghé, Quận 1, TP. Hồ Chí Minh',             date '2021-06-15', date '2035-04-12'),
+  ('DEMO_HR01',      'Quận 3, TP. Hồ Chí Minh',      '88 Võ Văn Tần, Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',           date '2022-03-10', date '2036-08-20'),
+  ('DEMO_HR02',      'Quận 5, TP. Hồ Chí Minh',      '210 Hồng Bàng, Phường 12, Quận 5, TP. Hồ Chí Minh',            date '2023-01-18', date '2039-05-16'),
+  ('DEMO_MGR_IT',    'Bình Thạnh, TP. Hồ Chí Minh',  '45 Điện Biên Phủ, Phường 15, Bình Thạnh, TP. Hồ Chí Minh',     date '2022-05-20', date '2037-02-14'),
+  ('DEMO_MGR_SALES', 'TP. Thủ Đức, TP. Hồ Chí Minh', '120 Võ Văn Ngân, Bình Thọ, TP. Thủ Đức, TP. Hồ Chí Minh',      date '2022-09-05', date '2037-09-05'),
+  ('DEMO_IT01',      'TP. Biên Hòa, Đồng Nai',       '56 Lý Thường Kiệt, Phường 7, Quận 10, TP. Hồ Chí Minh',        date '2022-07-12', date '2038-01-19'),
+  ('DEMO_IT02',      'TP. Mỹ Tho, Tiền Giang',       '19 Cộng Hòa, Phường 4, Tân Bình, TP. Hồ Chí Minh',             date '2023-02-11', date '2038-06-22'),
+  ('DEMO_IT03',      'TP. Thuận An, Bình Dương',     '72 Quang Trung, Phường 10, Gò Vấp, TP. Hồ Chí Minh',           date '2022-11-08', date '2038-11-08'),
+  ('DEMO_SALES01',   'Quận 7, TP. Hồ Chí Minh',      '34 Nguyễn Thị Thập, Tân Hưng, Quận 7, TP. Hồ Chí Minh',        date '2023-04-25', date '2039-07-25')
+) AS v(emp_code, origin, perm_addr, issue_dt, expiry_dt)
+WHERE e.employee_code = v.emp_code
+  AND e.email LIKE '%@demo.hrms.local';
+
+-- 8. Registered devices for DEMO employees (ACTIVE, LOCKED, REVOKED mix for /devices)
+INSERT INTO registered_devices (
+  device_id, employee_id, device_name, device_type, device_fingerprint_hash,
+  browser_name, operating_system, status, registered_at, last_used_at
+)
+SELECT
+  gen_random_uuid(),
+  e.employee_id,
+  d.device_name,
+  d.device_type,
+  d.fp_hash,
+  d.browser_name,
+  d.os_name,
+  d.status,
+  now() - (d.days_ago || ' days')::interval,
+  now() - (d.last_hours || ' hours')::interval
+FROM (VALUES
+  ('DEMO_ADMIN',     'MacBook Pro 14 (Admin)',     'DESKTOP', 'demo-fp-admin-mac',     'Chrome 131',        'macOS 15.1',    'ACTIVE',  60, 1),
+  ('DEMO_HR01',      'ThinkPad X1 Carbon (HR)',    'DESKTOP', 'demo-fp-hr01-win',      'Microsoft Edge',    'Windows 11',    'ACTIVE',  45, 2),
+  ('DEMO_MGR_IT',    'iPhone 15 Pro - Phương Anh', 'MOBILE',  'demo-fp-mgr-it-ios',    'HRMS Mobile 1.0',   'iOS 18.1',      'ACTIVE',  40, 3),
+  ('DEMO_IT01',      'Samsung Galaxy S24 - Định',  'MOBILE',  'demo-fp-it01-android',  'HRMS Mobile 1.0',   'Android 15',    'ACTIVE',  35, 5),
+  ('DEMO_IT03',      'Xiaomi 14 - Tiệp',           'MOBILE',  'demo-fp-it03-android',  'HRMS Mobile 1.0',   'Android 14',    'ACTIVE',  25, 1),
+  ('DEMO_IT04',      'Pixel 7 (Thiết bị tạm khóa)','MOBILE',  'demo-fp-it04-locked',   'HRMS Mobile 1.0',   'Android 14',    'LOCKED',  20, 48),
+  ('DEMO_SALES01',   'iPhone 13 (Đã thu hồi)',     'MOBILE',  'demo-fp-sales01-old',   'HRMS Mobile 1.0',   'iOS 17.6',      'REVOKED', 90, 240)
+) AS d(emp_code, device_name, device_type, fp_hash, browser_name, os_name, status, days_ago, last_hours)
+JOIN employees e ON e.employee_code = d.emp_code AND e.email LIKE '%@demo.hrms.local'
+WHERE NOT EXISTS (
+  SELECT 1 FROM registered_devices rd WHERE rd.device_fingerprint_hash = d.fp_hash
+);
+
+-- 9. Biometric consents, profiles & history for DEMO employees (/biometrics demo)
+INSERT INTO biometric_consents (
+  consent_id, employee_id, purpose, policy_version, consent_status, consented_at, recorded_at
+)
+SELECT
+  gen_random_uuid(),
+  e.employee_id,
+  'attendance_checkin',
+  '1.0',
+  'RECORDED',
+  now() - interval '25 days',
+  now() - interval '25 days'
+FROM employees e
+WHERE e.employee_code IN ('DEMO_MGR_IT', 'DEMO_IT01', 'DEMO_IT02', 'DEMO_SALES01', 'DEMO_SALES02')
+  AND e.email LIKE '%@demo.hrms.local'
+  AND NOT EXISTS (
+    SELECT 1 FROM biometric_consents bc WHERE bc.employee_id = e.employee_id
+  );
+
+WITH bio_specs AS (
+  SELECT
+    e.employee_id,
+    b.bio_status,
+    b.hist_action,
+    b.hist_reason,
+    (SELECT employee_id FROM employees WHERE employee_code = 'DEMO_HR01' LIMIT 1) AS hr_id
+  FROM (VALUES
+    ('DEMO_MGR_IT',  'ACTIVE',  'ENROLLED', 'Đăng ký khuôn mặt ban đầu trên ứng dụng di động'),
+    ('DEMO_IT01',    'ACTIVE',  'ENROLLED', 'Đăng ký khuôn mặt ban đầu trên ứng dụng di động'),
+    ('DEMO_IT02',    'ACTIVE',  'ENROLLED', 'Đăng ký khuôn mặt ban đầu trên ứng dụng di động'),
+    ('DEMO_SALES01', 'ACTIVE',  'ENROLLED', 'Đăng ký khuôn mặt ban đầu trên ứng dụng di động'),
+    ('DEMO_SALES02', 'REVOKED', 'REVOKED',  'Nhân viên đổi điện thoại, HR thu hồi để đăng ký lại')
+  ) AS b(emp_code, bio_status, hist_action, hist_reason)
+  JOIN employees e ON e.employee_code = b.emp_code AND e.email LIKE '%@demo.hrms.local'
+),
+ins_profiles AS (
+  INSERT INTO employee_biometric_profiles (
+    profile_id, employee_id, embedding_ciphertext, encryption_key_version,
+    embedding_dimension, model_version, status, enrolled_at, revoked_at
+  )
+  SELECT
+    gen_random_uuid(),
+    bs.employee_id,
+    decode('44454D4F5F42494F5F454D42454444494E47', 'hex'),
+    'v1',
+    128,
+    'sface-cosine-v1',
+    bs.bio_status,
+    now() - interval '20 days',
+    CASE WHEN bs.bio_status = 'REVOKED' THEN now() - interval '5 days' ELSE NULL END
+  FROM bio_specs bs
+  WHERE NOT EXISTS (
+    SELECT 1 FROM employee_biometric_profiles ebp WHERE ebp.employee_id = bs.employee_id
+  )
+  RETURNING profile_id, employee_id, status
+)
+INSERT INTO biometric_profile_history (
+  history_id, profile_id, employee_id, action, performed_by, reason, performed_at
+)
+SELECT
+  gen_random_uuid(),
+  ip.profile_id,
+  ip.employee_id,
+  bs.hist_action,
+  CASE WHEN bs.hist_action = 'REVOKED' THEN bs.hr_id ELSE ip.employee_id END,
+  bs.hist_reason,
+  now() - interval '5 days'
+FROM ins_profiles ip
+JOIN bio_specs bs ON bs.employee_id = ip.employee_id;
 
 COMMIT;
