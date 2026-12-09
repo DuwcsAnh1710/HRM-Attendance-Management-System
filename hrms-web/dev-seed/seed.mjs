@@ -102,23 +102,37 @@ function vnTimeToIsoUtc(workDate, hhmmss) {
 
 const DEPARTMENTS = [
   {
+    departmentCode: 'DEMO_BOD',
+    departmentName: 'Ban Giám đốc',
+    description: '[Demo] Khối điều hành cấp cao và quản trị chiến lược doanh nghiệp.',
+    managerEmpCode: 'DEMO_ADMIN',
+  },
+  {
     departmentCode: 'DEMO_HR',
     departmentName: 'Nhân sự',
-    description: '[Demo] Bộ phận quản trị nhân sự và chính sách lao động.',
+    description: '[Demo] Bộ phận quản trị nhân sự, tuyển dụng và chính sách lao động.',
+    managerEmpCode: 'DEMO_HR01',
   },
   {
     departmentCode: 'DEMO_IT',
     departmentName: 'Công nghệ thông tin',
     description: '[Demo] Khối kỹ thuật phần mềm, hạ tầng và vận hành hệ thống.',
+    managerEmpCode: 'DEMO_MGR_IT',
   },
   {
     departmentCode: 'DEMO_SALES',
     departmentName: 'Kinh doanh',
     description: '[Demo] Bộ phận phát triển thị trường và chăm sóc khách hàng.',
+    managerEmpCode: 'DEMO_MGR_SALES',
   },
 ];
 
 const POSITIONS = [
+  {
+    positionCode: 'DEMO_DIRECTOR',
+    positionName: 'Giám đốc điều hành',
+    description: '[Demo] Điều hành chung và phê duyệt cấp cao toàn công ty.',
+  },
   {
     positionCode: 'DEMO_HR_SPEC',
     positionName: 'Chuyên viên nhân sự',
@@ -138,6 +152,25 @@ const POSITIONS = [
     positionCode: 'DEMO_SALES_REP',
     positionName: 'Nhân viên kinh doanh',
     description: '[Demo] Tư vấn giải pháp và phát triển khách hàng doanh nghiệp.',
+  },
+];
+
+const WORK_LOCATIONS = [
+  {
+    locationCode: 'DEMO_LOC_Q7',
+    locationName: 'Chi nhánh Quận 7 - Phú Mỹ Hưng',
+    address: '801 Nguyễn Văn Linh, Tân Phú, Quận 7, TP. Hồ Chí Minh',
+    latitude: 10.7295,
+    longitude: 106.7218,
+    status: 'ACTIVE',
+  },
+  {
+    locationCode: 'DEMO_LOC_DN',
+    locationName: 'Văn phòng đại diện Đà Nẵng',
+    address: '255 Nguyễn Văn Linh, Thanh Khê, TP. Đà Nẵng',
+    latitude: 16.0544,
+    longitude: 108.2022,
+    status: 'INACTIVE',
   },
 ];
 
@@ -170,8 +203,8 @@ function buildDemoEmployees(todayIso) {
       employeeCode: 'DEMO_ADMIN',
       fullName: 'Lê Đức Anh',
       email: 'admin@demo.hrms.local',
-      deptCode: 'DEMO_IT',
-      posCode: 'DEMO_TEAM_LEAD',
+      deptCode: 'DEMO_BOD',
+      posCode: 'DEMO_DIRECTOR',
       shiftCode: 'DEMO_HC',
       phone: '0901000001',
       cccdNumber: '079095000001',
@@ -187,7 +220,7 @@ function buildDemoEmployees(todayIso) {
       fullName: 'Trần Vĩ Ân',
       email: 'hr@demo.hrms.local',
       deptCode: 'DEMO_HR',
-      posCode: 'DEMO_HR_SPEC',
+      posCode: 'DEMO_TEAM_LEAD',
       shiftCode: 'DEMO_HC',
       phone: '0901000002',
       cccdNumber: '079096000002',
@@ -195,6 +228,22 @@ function buildDemoEmployees(todayIso) {
       gender: 'MALE',
       address: 'Quận 3, TP. Hồ Chí Minh',
       hireDate: '2025-02-10',
+      expectedRoles: ['HR', 'EMPLOYEE'],
+      allocateLeave: true,
+    },
+    {
+      employeeCode: 'DEMO_HR02',
+      fullName: 'Ngô Bảo Châu',
+      email: 'hr.staff@demo.hrms.local',
+      deptCode: 'DEMO_HR',
+      posCode: 'DEMO_HR_SPEC',
+      shiftCode: 'DEMO_HC',
+      phone: '0901000014',
+      cccdNumber: '079099000014',
+      dateOfBirth: '1999-05-16',
+      gender: 'FEMALE',
+      address: 'Quận 5, TP. Hồ Chí Minh',
+      hireDate: '2025-04-14',
       expectedRoles: ['HR', 'EMPLOYEE'],
       allocateLeave: true,
     },
@@ -455,11 +504,19 @@ SELECT table_name, cnt FROM (
   UNION ALL SELECT 9, 'leave_requests', COUNT(*) FROM demo_lr
   UNION ALL SELECT 10, 'shift_assignment_days', COUNT(*) FROM shift_assignment_days WHERE assignment_id IN (SELECT assignment_id FROM demo_assign)
   UNION ALL SELECT 11, 'employee_shift_assignments', COUNT(*) FROM demo_assign
-  UNION ALL SELECT 12, 'employee_roles', COUNT(*) FROM employee_roles WHERE employee_id IN (SELECT employee_id FROM demo_emps)
-  UNION ALL SELECT 13, 'employees (DEMO_*)', COUNT(*) FROM demo_emps
-  UNION ALL SELECT 14, 'work_shifts (DEMO_*)', COUNT(*) FROM demo_shifts
-  UNION ALL SELECT 15, 'departments (DEMO_*)', COUNT(*) FROM departments WHERE department_code LIKE 'DEMO_%'
-  UNION ALL SELECT 16, 'positions (DEMO_*)', COUNT(*) FROM positions WHERE position_code LIKE 'DEMO_%'
+  UNION ALL SELECT 12, 'biometric_profile_history', COUNT(*) FROM biometric_profile_history WHERE employee_id IN (SELECT employee_id FROM demo_emps)
+  UNION ALL SELECT 13, 'employee_biometric_profiles', COUNT(*) FROM employee_biometric_profiles WHERE employee_id IN (SELECT employee_id FROM demo_emps)
+  UNION ALL SELECT 14, 'biometric_consents', COUNT(*) FROM biometric_consents WHERE employee_id IN (SELECT employee_id FROM demo_emps)
+  UNION ALL SELECT 15, 'registered_devices', COUNT(*) FROM registered_devices WHERE employee_id IN (SELECT employee_id FROM demo_emps)
+  UNION ALL SELECT 16, 'notifications', COUNT(*) FROM notifications WHERE recipient_employee_id IN (SELECT employee_id FROM demo_emps)
+  UNION ALL SELECT 17, 'refresh_tokens', COUNT(*) FROM refresh_tokens WHERE employee_id IN (SELECT employee_id FROM demo_emps)
+  UNION ALL SELECT 18, 'employee_roles', COUNT(*) FROM employee_roles WHERE employee_id IN (SELECT employee_id FROM demo_emps)
+  UNION ALL SELECT 19, 'employees (DEMO_*)', COUNT(*) FROM demo_emps
+  UNION ALL SELECT 20, 'work_shifts (DEMO_*)', COUNT(*) FROM demo_shifts
+  UNION ALL SELECT 21, 'attendance_policies (DEMO_*)', COUNT(*) FROM attendance_policies WHERE policy_code LIKE 'DEMO_%'
+  UNION ALL SELECT 22, 'work_locations (DEMO_*)', COUNT(*) FROM work_locations WHERE location_code LIKE 'DEMO_%'
+  UNION ALL SELECT 23, 'departments (DEMO_*)', COUNT(*) FROM departments WHERE department_code LIKE 'DEMO_%'
+  UNION ALL SELECT 24, 'positions (DEMO_*)', COUNT(*) FROM positions WHERE position_code LIKE 'DEMO_%'
 ) t ORDER BY ord;
 `;
   console.log(runPsql(countSql));
@@ -511,12 +568,42 @@ WHERE assignment_id IN (SELECT assignment_id FROM employee_shift_assignments WHE
 DELETE FROM employee_shift_assignments
 WHERE employee_id IN (SELECT employee_id FROM _demo_emps);
 
+DELETE FROM biometric_profile_history
+WHERE employee_id IN (SELECT employee_id FROM _demo_emps);
+
+DELETE FROM employee_biometric_profiles
+WHERE employee_id IN (SELECT employee_id FROM _demo_emps);
+
+DELETE FROM biometric_consents
+WHERE employee_id IN (SELECT employee_id FROM _demo_emps);
+
+DELETE FROM registered_devices
+WHERE employee_id IN (SELECT employee_id FROM _demo_emps);
+
+DELETE FROM notifications
+WHERE recipient_employee_id IN (SELECT employee_id FROM _demo_emps);
+
+DELETE FROM password_reset_tokens
+WHERE employee_id IN (SELECT employee_id FROM _demo_emps);
+
+DELETE FROM refresh_tokens
+WHERE employee_id IN (SELECT employee_id FROM _demo_emps);
+
+DELETE FROM admin_audit_logs
+WHERE actor_employee_id IN (SELECT employee_id FROM _demo_emps);
+
 DELETE FROM employee_roles
 WHERE employee_id IN (SELECT employee_id FROM _demo_emps);
 
 DELETE FROM employees
 WHERE employee_id IN (SELECT employee_id FROM _demo_emps);
 
+DELETE FROM attendance_policy_locations
+WHERE policy_id IN (SELECT policy_id FROM attendance_policies WHERE policy_code LIKE 'DEMO_%')
+   OR location_id IN (SELECT location_id FROM work_locations WHERE location_code LIKE 'DEMO_%');
+
+DELETE FROM attendance_policies WHERE policy_code LIKE 'DEMO_%';
+DELETE FROM work_locations WHERE location_code LIKE 'DEMO_%';
 DELETE FROM work_shifts WHERE shift_code LIKE 'DEMO_%';
 DELETE FROM departments WHERE department_code LIKE 'DEMO_%';
 DELETE FROM positions WHERE position_code LIKE 'DEMO_%';
@@ -534,12 +621,17 @@ async function runSetup(adminToken, demoEmployees, currentYear) {
   const deptByCode = new Map(existingDepts.map((d) => [d.departmentCode, d]));
   const deptByName = new Map(existingDepts.map((d) => [d.departmentName.toLowerCase(), d]));
   for (const d of DEPARTMENTS) {
+    const body = {
+      departmentCode: d.departmentCode,
+      departmentName: d.departmentName,
+      description: d.description,
+    };
     const found = deptByCode.get(d.departmentCode) || deptByName.get(d.departmentName.toLowerCase());
     if (found) {
       deptByCode.set(d.departmentCode, found);
       console.log(`  [skip] Phòng ban đã tồn tại: ${found.departmentCode} (${found.departmentName})`);
     } else {
-      const created = (await apiRequest('POST', '/departments', { token: adminToken, body: d })).result;
+      const created = (await apiRequest('POST', '/departments', { token: adminToken, body })).result;
       deptByCode.set(d.departmentCode, created);
       console.log(`  [create] Phòng ban: ${created.departmentCode} (${created.departmentName})`);
     }
@@ -568,18 +660,38 @@ async function runSetup(adminToken, demoEmployees, currentYear) {
 
   for (const spec of demoEmployees) {
     let emp = empByCode.get(spec.employeeCode) || empByEmail.get(spec.email.toLowerCase());
+    const targetDeptId = deptByCode.get(spec.deptCode)?.departmentId;
+    const targetPosId = posByCode.get(spec.posCode)?.positionId;
     if (emp) {
+      if (emp.departmentId !== targetDeptId || emp.positionId !== targetPosId) {
+        emp = (
+          await apiRequest('PUT', `/employees/${emp.employeeId}`, {
+            token: adminToken,
+            body: {
+              departmentId: targetDeptId,
+              positionId: targetPosId,
+              fullName: spec.fullName,
+              email: spec.email,
+              phone: spec.phone,
+              cccdNumber: spec.cccdNumber,
+              dateOfBirth: spec.dateOfBirth,
+              gender: spec.gender,
+              address: spec.address,
+            },
+          })
+        ).result;
+        console.log(`  [update] Đồng bộ phòng ban/chức vụ: ${emp.employeeCode} -> ${spec.deptCode}/${spec.posCode}`);
+      } else {
+        console.log(`  [skip] Nhân viên đã tồn tại: ${emp.employeeCode} (${emp.email})`);
+      }
       empByCode.set(spec.employeeCode, emp);
-      console.log(`  [skip] Nhân viên đã tồn tại: ${emp.employeeCode} (${emp.email})`);
     } else {
-      const deptId = deptByCode.get(spec.deptCode)?.departmentId;
-      const posId = posByCode.get(spec.posCode)?.positionId;
       emp = (
         await apiRequest('POST', '/employees', {
           token: adminToken,
           body: {
-            departmentId: deptId,
-            positionId: posId,
+            departmentId: targetDeptId,
+            positionId: targetPosId,
             employeeCode: spec.employeeCode,
             fullName: spec.fullName,
             email: spec.email,
@@ -606,6 +718,73 @@ async function runSetup(adminToken, demoEmployees, currentYear) {
       empByCode.set(spec.employeeCode, emp);
       console.log(`  [update] Khóa tài khoản ${emp.employeeCode} -> INACTIVE`);
     }
+  }
+
+  // 3b. Assign Manager to each DEMO department
+  for (const d of DEPARTMENTS) {
+    const dept = deptByCode.get(d.departmentCode);
+    const mgr = empByCode.get(d.managerEmpCode);
+    if (!dept || !mgr) continue;
+    if (dept.managerId === mgr.employeeId) {
+      console.log(`  [skip] Phòng ${d.departmentCode} đã có Manager ${d.managerEmpCode}`);
+      continue;
+    }
+    const updatedDept = (
+      await apiRequest('PUT', `/departments/${dept.departmentId}`, {
+        token: adminToken,
+        body: {
+          departmentCode: d.departmentCode,
+          departmentName: d.departmentName,
+          description: d.description,
+          managerId: mgr.employeeId,
+        },
+      })
+    ).result;
+    deptByCode.set(d.departmentCode, updatedDept);
+    console.log(`  [manager] Gán Manager ${mgr.fullName} (${d.managerEmpCode}) -> phòng ${d.departmentCode}`);
+  }
+
+  // 3c. Extra Work Locations & Attendance Policy for Admin Screens
+  const existingLocs = (await apiRequest('GET', '/work-locations?page=0&size=100', { token: adminToken })).result?.content || [];
+  const locByCode = new Map(existingLocs.map((l) => [l.locationCode, l]));
+  for (const loc of WORK_LOCATIONS) {
+    if (locByCode.has(loc.locationCode)) {
+      console.log(`  [skip] Địa điểm đã tồn tại: ${loc.locationCode}`);
+    } else {
+      const created = (await apiRequest('POST', '/work-locations', { token: adminToken, body: loc })).result;
+      locByCode.set(loc.locationCode, created);
+      console.log(`  [create] Địa điểm: ${created.locationCode} (${created.locationName})`);
+    }
+  }
+
+  const existingPols = (await apiRequest('GET', '/attendance-policies?page=0&size=100', { token: adminToken })).result?.content || [];
+  const polByCode = new Map(existingPols.map((p) => [p.policyCode, p]));
+  if (polByCode.has('DEMO_POL_STRICT')) {
+    console.log('  [skip] Chính sách chấm công đã tồn tại: DEMO_POL_STRICT');
+  } else {
+    const hqLoc = locByCode.get('LOC_HQ');
+    const q7Loc = locByCode.get('DEMO_LOC_Q7');
+    const geofences = [
+      ...(hqLoc ? [{ locationId: hqLoc.locationId, allowedRadiusMeters: 200 }] : []),
+      ...(q7Loc ? [{ locationId: q7Loc.locationId, allowedRadiusMeters: 150 }] : []),
+    ];
+    await apiRequest('POST', '/attendance-policies', {
+      token: adminToken,
+      body: {
+        policyCode: 'DEMO_POL_STRICT',
+        policyName: 'Chính sách nâng cao - Khuôn mặt & GPS 50m',
+        requireFace: true,
+        requireLiveness: false,
+        requireGps: true,
+        maxGpsAccuracyMeters: 50,
+        faceMatchThreshold: 0.363,
+        effectiveFrom: '2026-01-01',
+        effectiveTo: null,
+        status: 'INACTIVE',
+        locations: geofences,
+      },
+    });
+    console.log('  [create] Chính sách: DEMO_POL_STRICT (INACTIVE — để giữ POL_DEFAULT mặc định cho web check-in)');
   }
 
   // 4. Shifts

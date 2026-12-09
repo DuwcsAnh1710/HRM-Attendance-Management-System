@@ -40,7 +40,7 @@ Sau khi nạp `history.sql`, khởi động lại API dev và đợi health báo
 ### Windows PowerShell 5.1
 
 ```powershell
-# Bước 1: Tạo phòng ban, chức vụ, 13 nhân viên, ca làm việc, gán ca & hạn mức phép qua REST API
+# Bước 1: Tạo phòng ban (kèm gán Manager phụ trách), chức vụ, 14 nhân viên, địa điểm/chính sách, ca làm việc, gán ca & hạn mức phép qua REST API
 $env:SEED_CONFIRM = "yes"
 node hrms-web\dev-seed\seed.mjs --step=setup
 
@@ -66,7 +66,7 @@ SEED_CONFIRM=yes node hrms-web/dev-seed/seed.mjs --step=workflows
 
 Sau khi đã chạy đủ 3 bước, những lần chạy lại `SEED_CONFIRM=yes node hrms-web/dev-seed/seed.mjs` sẽ tự nhận diện `DEMO_MGR_IT` đã có role `MANAGER` và chạy idempotent cả `setup` lẫn `workflows` mà không tạo trùng.
 
-Ngày 08/12/2026, cả ba bước chạy thành công trên PostgreSQL trắng theo cấu hình trên. Kết quả gồm 13 nhân viên demo, các trạng thái đơn nghỉ và điều chỉnh công, một check-in thành công, một lần bị chặn ngoài geofence và một lần bị chặn do sai số GPS.
+Ngày 08/12/2026, cả ba bước chạy thành công trên PostgreSQL trắng theo cấu hình trên. Kết quả gồm 14 nhân viên demo chuẩn cơ cấu doanh nghiệp (4 phòng ban có Manager phụ trách, 5 chức vụ, địa điểm chi nhánh, chính sách chấm công, hồ sơ CCCD xác thực, thiết bị, sinh trắc học), các trạng thái đơn nghỉ và điều chỉnh công, một check-in thành công, một lần bị chặn ngoài geofence và một lần bị chặn do sai số GPS.
 
 ## Cách reset dữ liệu DEMO
 
@@ -82,10 +82,11 @@ node hrms-web\dev-seed\seed.mjs --reset
 | Mã NV | Họ tên | Email | Vai trò | Phòng ban / Chức vụ | Màn hình & kịch bản nên thử |
 |---|---|---|---|---|---|
 | `EMP_ADMIN` *(gốc)* | System Administrator | Email theo cấu hình Flyway | `ADMIN` | — | Tài khoản quản trị tạo trước khi chạy seed |
-| `DEMO_ADMIN` | Lê Đức Anh | `admin@demo.hrms.local` | `ADMIN` + `EMPLOYEE` | Công nghệ thông tin / Trưởng nhóm | Toàn quyền quản trị (`/dashboard`, `/departments`, `/positions`, `/accounts`, `/approval`, `/attendance`) |
-| `DEMO_HR01` | Trần Vĩ Ân | `hr@demo.hrms.local` | `HR` + `EMPLOYEE` | Nhân sự / Chuyên viên nhân sự | Dashboard HR, quản lý hồ sơ `/employees`, xem đơn nghỉ & chấm công cá nhân (`/clock`, `/myleave`) |
-| `DEMO_MGR_IT` | Nguyễn Thị Phương Anh | `manager.it@demo.hrms.local` | `MANAGER` + `EMPLOYEE` | Công nghệ thông tin / Trưởng nhóm | `/dashboard`, `/approval` (duyệt đơn nghỉ, kiểm tra **chặn tự duyệt** đơn của chính mình), `/attendance` (duyệt điều chỉnh công) |
-| `DEMO_MGR_SALES` | Đổ Hoài Anh | `manager.sales@demo.hrms.local` | `MANAGER` + `EMPLOYEE` | Kinh doanh / Trưởng nhóm | `/dashboard`, `/approval`, `/attendance` (duyệt/từ chối đơn khối Kinh doanh) |
+| `DEMO_ADMIN` | Lê Đức Anh | `admin@demo.hrms.local` | `ADMIN` + `EMPLOYEE` | Ban Giám đốc / Giám đốc điều hành | Toàn quyền quản trị, phụ trách `DEMO_BOD` (`/dashboard`, `/departments`, `/positions`, `/accounts`, `/permissions`, `/approval`, `/attendance`) |
+| `DEMO_HR01` | Trần Vĩ Ân | `hr@demo.hrms.local` | `HR` + `EMPLOYEE` | Nhân sự / Trưởng nhóm | Dashboard HR, phụ trách phòng `DEMO_HR`, quản lý `/employees`, `/leave-balances`, `/biometrics`, `/devices`, xuất CSV |
+| `DEMO_HR02` | Ngô Bảo Châu | `hr.staff@demo.hrms.local` | `HR` + `EMPLOYEE` | Nhân sự / Chuyên viên nhân sự | Nhân sự dưới quyền tại `DEMO_HR`, test phân công & thao tác nghiệp vụ HR |
+| `DEMO_MGR_IT` | Nguyễn Thị Phương Anh | `manager.it@demo.hrms.local` | `MANAGER` + `EMPLOYEE` | Công nghệ thông tin / Trưởng nhóm | Phụ trách `DEMO_IT`, `/dashboard`, `/approval` (duyệt đơn nghỉ, kiểm tra **chặn tự duyệt** đơn của chính mình), `/attendance` |
+| `DEMO_MGR_SALES` | Đổ Hoài Anh | `manager.sales@demo.hrms.local` | `MANAGER` + `EMPLOYEE` | Kinh doanh / Trưởng nhóm | Phụ trách `DEMO_SALES`, `/dashboard`, `/approval`, `/attendance` (duyệt/từ chối đơn khối Kinh doanh) |
 | `DEMO_IT01` | Trần Văn Định | `dinh.it@demo.hrms.local` | `EMPLOYEE` | Công nghệ thông tin / Lập trình viên | `/personal`, `/clock` (đã check-in hôm nay), `/myleave` (đơn APPROVED + PENDING nửa buổi), lịch sử đi muộn & thiếu check-out |
 | `DEMO_IT02` | Phan Văn Thạnh | `thanh.it@demo.hrms.local` | `EMPLOYEE` | Công nghệ thông tin / Lập trình viên | `/clock` (check-in muộn hôm nay), `/myleave` (đơn nửa buổi sáng đã duyệt), có đơn điều chỉnh PENDING |
 | `DEMO_IT03` | Cù Bảo Tiệp | `tiep.it@demo.hrms.local` | `EMPLOYEE` | Công nghệ thông tin / Lập trình viên | `/clock` (check-in qua API hôm nay -> thử **check-out sớm**), `/myleave` (đơn REJECTED), lịch sử ABSENT & điều chỉnh APPROVED |
