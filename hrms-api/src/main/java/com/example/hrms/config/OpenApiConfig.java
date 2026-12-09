@@ -60,7 +60,7 @@ public class OpenApiConfig {
         @Bean
         public GroupedOpenApi authGroup() {
                 return GroupedOpenApi.builder().group("01 - Authentication & RBAC")
-                                .pathsToMatch("/auth/**").build();
+                                .pathsToMatch("/auth/**", "/admin/audit-logs").build();
         }
 
         @Bean

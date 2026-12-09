@@ -322,7 +322,7 @@ INSERT INTO checkin_attempts (
   attempt_id, employee_id, attendance_id, location_id, policy_id,
   punch_type, verification_method, liveness_status,
   latitude, longitude, gps_accuracy_meters, distance_from_location_meters,
-  gps_status, result_status, failure_reason, client_request_id, attempted_at, created_at
+  gps_status, result_status, failure_reason, client_request_id, attempted_at
 )
 SELECT
   gen_random_uuid(),
@@ -341,7 +341,6 @@ SELECT
   'SUCCESS',
   NULL,
   pr.client_request_id,
-  pr.punched_at,
   pr.punched_at
 FROM punch_rows pr
 ON CONFLICT (client_request_id) WHERE client_request_id IS NOT NULL DO NOTHING;
@@ -383,7 +382,7 @@ INSERT INTO checkin_attempts (
   attempt_id, employee_id, attendance_id, location_id, policy_id,
   punch_type, verification_method, liveness_status,
   latitude, longitude, gps_accuracy_meters, distance_from_location_meters,
-  gps_status, result_status, failure_reason, client_request_id, attempted_at, created_at
+  gps_status, result_status, failure_reason, client_request_id, attempted_at
 )
 SELECT
   gen_random_uuid(),
@@ -402,7 +401,6 @@ SELECT
   'FAILED',
   fs.reason,
   fs.req_id,
-  fs.attempted_at,
   fs.attempted_at
 FROM fail_specs fs
 ON CONFLICT (client_request_id) WHERE client_request_id IS NOT NULL DO NOTHING;

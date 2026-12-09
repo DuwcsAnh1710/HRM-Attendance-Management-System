@@ -616,6 +616,25 @@ COMMIT;
 async function runSetup(adminToken, demoEmployees, currentYear) {
   console.log('\n--- GIAI ĐOẠN SETUP (REST API) ---');
 
+  // 0. Ensure HR role has LEAVE_BALANCE_MANAGE & DEVICE_WRITE permissions via Admin RBAC API
+  const roles = (await apiRequest('GET', '/rbac/roles', { token: adminToken })).result || [];
+  const hrRole = roles.find((r) => r.roleCode === 'HR');
+  if (hrRole) {
+    const requiredPerms = ['LEAVE_BALANCE_MANAGE', 'DEVICE_WRITE'];
+    const currentPerms = new Set(hrRole.permissions || []);
+    const missing = requiredPerms.filter((p) => !currentPerms.has(p));
+    if (missing.length > 0) {
+      const merged = Array.from(new Set([...currentPerms, ...requiredPerms]));
+      await apiRequest('PUT', `/roles/${hrRole.roleId}/permissions`, {
+        token: adminToken,
+        body: { permissionCodes: merged },
+      });
+      console.log(`  [rbac] Đã cấp thêm quyền cho role HR: ${missing.join(', ')}`);
+    } else {
+      console.log('  [skip] Role HR đã có đủ LEAVE_BALANCE_MANAGE & DEVICE_WRITE.');
+    }
+  }
+
   // 1. Departments
   const existingDepts = (await apiRequest('GET', '/departments?page=0&size=200', { token: adminToken })).result.content || [];
   const deptByCode = new Map(existingDepts.map((d) => [d.departmentCode, d]));
