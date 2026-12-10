@@ -1,5 +1,6 @@
 services:
   face-service:
+    profiles: [face]
     build: ./face-service
     restart: unless-stopped
     environment:

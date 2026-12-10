@@ -6,7 +6,7 @@
 cp .env.prod.example .env.prod
 chmod 600 .env.prod
 docker compose --env-file .env.prod -f docker-compose.prod.yml \
-  --profile db --profile web --profile tunnel config --quiet
+  --profile db --profile web --profile face --profile tunnel config --quiet
 ```
 
 Điền `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (ít nhất 64 byte),
@@ -18,8 +18,8 @@ Với DB trắng, đặt cả `FLYWAY_ADMIN_EMAIL` và `FLYWAY_ADMIN_PASSWORD_HA
 DB cũ đã chạy V2/V3/V5 phiên bản trước khi sửa checksum cần thực hiện quy trình
 `flyway:repair` đã kiểm chứng cho đúng DB và schema trước khi đổi image.
 
-Chuẩn bị hai tệp ONNX trong `face-service/models/` theo
-[README face-service](../face-service/README.md) trước khi build production.
+Khi bật profile `face`, chuẩn bị hai tệp ONNX trong `face-service/models/` theo
+[README face-service](../face-service/README.md) trước khi build.
 Image chứa model tại thời điểm build. Probe báo chưa khỏe nếu model chưa nạp được.
 Giữ `MAIL_ENABLED=false` nếu chưa có SMTP. Khi bật, đặt `MAIL_FROM`, `SMTP_HOST`,
 `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH` và `SMTP_STARTTLS`.
@@ -35,7 +35,7 @@ Dùng `DB_URL=jdbc:postgresql://postgres:5432/hrms_db`. Nếu đổi DB hoặc u
 
 ```bash
 docker compose --env-file .env.prod -f docker-compose.prod.yml --profile db up -d --wait postgres
-docker compose --env-file .env.prod -f docker-compose.prod.yml --profile db --profile web up -d --build
+docker compose --env-file .env.prod -f docker-compose.prod.yml --profile db --profile web --profile face up -d --build
 curl -fsS http://127.0.0.1/api/actuator/health
 ```
 
@@ -50,18 +50,33 @@ do client gửi.
 
 Tạo tài nguyên Docker Compose từ repo, đặt base directory là `/` và Compose file
 là `docker-compose.prod.yml`. Nhập biến từ `.env.prod.example` vào môi trường
-của tài nguyên. Đặt `COMPOSE_PROFILES=db,web`, `WEB_BIND_ADDRESS=127.0.0.1` và
+của tài nguyên. Đặt `COMPOSE_PROFILES=db,web,face`, `WEB_BIND_ADDRESS=127.0.0.1` và
 `WEB_HTTP_PORT=8082` để tránh xung đột với proxy Coolify. Gắn domain HTTPS cho
 service `web` vào cổng **container** 80 và deploy. Với DB do Coolify quản lý
-riêng, dùng `COMPOSE_PROFILES=web` và JDBC URL của tài nguyên DB đó.
+riêng, dùng `COMPOSE_PROFILES=web,face` và JDBC URL của tài nguyên DB đó.
 Khi Coolify build từ Git, tải hai model lên máy chạy container, ví dụ vào
 `/opt/hrms-models`. Thêm bind mount `/opt/hrms-models:/app/models:ro` cho
 `face-service` trong cấu hình Compose trên Coolify để container đọc model.
-Trên host có thể kiểm tra cấu hình tương đương bằng lệnh sau. [Coolify Docker Compose](https://coolify.io/docs/knowledge-base/docker/compose)
+Trên host có thể kiểm tra cấu hình tương đương bằng lệnh sau. [Coolify Docker Compose](https://coolify.io/docs/applications/builds/docker-compose)
 
 ```bash
-COMPOSE_PROFILES=db,web docker compose --env-file .env.prod -f docker-compose.prod.yml config --quiet
+COMPOSE_PROFILES=db,web,face docker compose --env-file .env.prod -f docker-compose.prod.yml config --quiet
 ```
+
+Sau proxy Coolify (Traefik hoặc Caddy), khai báo Real-IP trong khối `server`
+của Nginx. Thay địa chỉ minh họa bằng IP của proxy kết nối trực tiếp hoặc
+CIDR của mạng dành riêng cho proxy. Xác minh proxy xử lý đúng chuỗi
+`X-Forwarded-For` trước khi tin cậy nó.
+
+```nginx
+set_real_ip_from 192.0.2.10;
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+```
+
+Giữ `proxy_set_header X-Forwarded-For $remote_addr;` để Nginx chuyển IP
+đã xác minh sang API. Cấu hình này giúp `LoginRateLimiter` phân biệt người dùng
+và tránh lỗi 429 do dùng chung IP của proxy. [Nginx Real IP](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
 
 ## 3. PaaS tách dịch vụ
 
@@ -84,8 +99,17 @@ COMPOSE_PROFILES=db,web docker compose --env-file .env.prod -f docker-compose.pr
   `npm ci && npm run build`, output `dist`. Đặt `NODE_VERSION=24`,
   `VITE_USE_MOCK=false` và `VITE_API_BASE_URL=https://api.example.com/api`
   trong môi trường build. Thêm URL Pages/domain chính xác vào CORS của API và
-  dùng nó cho link đặt lại mật khẩu.
-  [Cloudflare Pages build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [SPA routing](https://developers.cloudflare.com/pages/configuration/serving-pages/#single-page-application-spa-rendering)
+  dùng nó cho link đặt lại mật khẩu. Vite chép `public/_redirects` vào
+  `dist/`. Quy tắc `/reset-password / 200` phục vụ trang gốc và giữ URL cùng
+  query `token` trong trình duyệt. Các route còn lại dùng SPA fallback mặc
+  định của Pages. Giữ thư mục build không có `404.html` cấp gốc để Pages áp
+  dụng fallback. [Cloudflare Pages build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [Cloudflare Pages SPA routing](https://developers.cloudflare.com/pages/configuration/serving-pages/#single-page-application-spa-rendering)
+
+Khi Render Free hoặc Hugging Face Spaces có chế độ ngủ sau thời gian không
+hoạt động, lượt chấm công khuôn mặt đầu tiên có thể chậm hoặc hết thời gian chờ
+trong lúc API khởi động hoặc face-service nạp model. Khi demo, gọi health của
+từng dịch vụ dùng từ xa và đợi model được nạp trước lượt chấm công đầu tiên.
+[Render Free](https://render.com/docs/free) · [Hugging Face Spaces sleep time](https://huggingface.co/docs/hub/spaces-gpus#set-a-custom-sleep-time)
 
 Các lệnh build Docker độc lập tương ứng chạy từ gốc monorepo.
 
@@ -106,7 +130,7 @@ khai tới `http://web:80`. Giữ `VITE_API_BASE_URL=/api`. [Cloudflare Tunnel](
 
 ```bash
 docker compose --env-file .env.prod -f docker-compose.prod.yml --profile db up -d --wait postgres
-docker compose --env-file .env.prod -f docker-compose.prod.yml --profile db --profile tunnel up -d --build
+docker compose --env-file .env.prod -f docker-compose.prod.yml --profile db --profile web --profile face --profile tunnel up -d --build
 ```
 
 Nginx ghi đè `X-Forwarded-For` theo IP kết nối. Muốn rate-limit theo IP người
@@ -117,17 +141,25 @@ Giữ dòng `proxy_set_header X-Forwarded-For $remote_addr;` sau khi bật real-
 
 ## 5. Hybrid Production
 
-Dùng managed PostgreSQL với JDBC URL theo nhà cung cấp. Core API và face-service
-có thể chạy trên VPS, web chạy trên Pages với URL API công khai qua HTTPS.
+Dùng managed PostgreSQL với JDBC URL theo nhà cung cấp. API có thể chạy trên
+VPS và web chạy trên Pages với URL API công khai qua HTTPS.
 Để chỉ publish API qua gateway Compose, dùng cùng profile `web` và đặt domain
 API lên Nginx. Đặt `VITE_API_BASE_URL=https://api.example.com/api` cho bản Pages,
-đồng thời đặt `APP_FRONTEND_BASE_URL` và CORS theo domain Pages. Nếu dùng
-face-service từ xa, đổi `FACE_SERVICE_URL` và khóa tương ứng. Compose vẫn khởi
-động local face-service theo thiết kế của core.
+đồng thời đặt `APP_FRONTEND_BASE_URL` và CORS theo domain Pages. Đặt
+`FACE_SERVICE_URL` thành URL HTTPS của dịch vụ từ xa và
+`FACE_SERVICE_API_KEY` thành khóa tương ứng. Profile `web` chạy Nginx và API.
+Chỉ bật thêm profile `face` nếu dùng face-service cục bộ.
 
 ```bash
 docker compose --env-file .env.prod -f docker-compose.prod.yml --profile web up -d --build
 curl -fsS https://api.example.com/api/actuator/health
+```
+
+Nếu chuyển từ bản cài đã chạy face-service cục bộ, dừng riêng container cũ
+sau khi API đã kết nối được với dịch vụ từ xa.
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml --profile face stop face-service
 ```
 
 ## Backup hằng ngày

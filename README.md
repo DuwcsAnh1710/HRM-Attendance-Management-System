@@ -2,7 +2,18 @@
 
 Dự án học thuật về quản lý nhân sự, chấm công và nghỉ phép. Hệ thống gồm cổng web cho Admin, HR, Manager và Employee, ứng dụng Flutter cho nhân viên, API dùng chung và dịch vụ đối sánh khuôn mặt nội bộ.
 
-## Thành phần
+## Kiến trúc và thành phần
+
+```mermaid
+flowchart LR
+    Staff["Admin · HR · Manager · Nhân viên"] --> Web["hrms-web · React"]
+    Employee["Nhân viên"] --> App["hrms_mobile · Flutter"]
+    Web -->|"REST /api · qua proxy khi triển khai cùng API"| Api["hrms-api · Spring Boot"]
+    App -->|"REST /api · JWT"| Api
+    Api -->|"JPA · Flyway V1–V16"| Db[("PostgreSQL 18")]
+    Api -->|"HTTP · X-API-Key"| Face["face-service · FastAPI"]
+    Api -->|"Khi bật gửi thư"| Smtp["SMTP"]
+```
 
 | Thành phần                             | Công nghệ                                     | Trách nhiệm                                                                                 |
 | -------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -11,7 +22,7 @@ Dự án học thuật về quản lý nhân sự, chấm công và nghỉ phép
 | [hrms_mobile](hrms_mobile/README.md)   | Flutter, Dart, Riverpod, Dio, Kotlin          | Chấm công GPS, ca làm, nghỉ phép, sinh trắc học và cập nhật hồ sơ qua CCCD NFC trên Android |
 | [face-service](face-service/README.md) | Python 3.11, FastAPI, OpenCV                  | Tạo embedding và đối sánh khuôn mặt 1:1                                                     |
 
-Web và mobile gọi API dưới `/api`. API lưu dữ liệu nghiệp vụ trong PostgreSQL và gọi face-service qua HTTP nội bộ với khóa dịch vụ. Flyway quản lý schema từ V1 đến V16. Thời gian nghiệp vụ dùng `Asia/Ho_Chi_Minh`.
+Web phục vụ cả nghiệp vụ quản lý và cá nhân. Mobile tập trung vào thao tác của nhân viên trên thiết bị, trong đó camera, GPS và NFC hỗ trợ các luồng hiện trường. Thời gian nghiệp vụ dùng `Asia/Ho_Chi_Minh`.
 
 ## Chức năng hiện có
 
@@ -22,7 +33,16 @@ Web và mobile gọi API dưới `/api`. API lưu dữ liệu nghiệp vụ tron
 - **Phiên và thông báo** — JWT, refresh token xoay vòng, audit quản trị, đặt lại mật khẩu qua email, thông báo trong web và đánh dấu đã đọc.
 - **Mobile và định danh** — quét MRZ tự động hoặc nhập tay, đọc DG1 và dữ liệu DG13 hỗ trợ bằng NFC trên Android, xem lại trước khi gửi cập nhật hồ sơ.
 
-Chấm công sinh trắc học có đối sánh 1:1. Kiểm tra liveness vẫn ở trạng thái `NOT_IMPLEMENTED`; yêu cầu bắt buộc liveness sẽ chưa qua xác minh. Trạng thái định danh NFC hiện dựa trên dữ liệu ứng dụng gửi và kiểm tra nghiệp vụ của API. Luồng đọc chip chưa thực hiện xác minh chữ ký tài liệu qua Passive Authentication. Các kịch bản NFC, camera và GPS trên máy thật cần được nghiệm thu riêng.
+Chấm công sinh trắc học dùng đối sánh 1:1. Liveness vẫn ở trạng thái `NOT_IMPLEMENTED`. Trạng thái định danh NFC phản ánh việc API đã chấp nhận dữ liệu ứng dụng gửi sau khi đối chiếu hồ sơ. Xác minh chữ ký dữ liệu chip bằng Passive Authentication chưa được triển khai.
+
+## Sơ đồ nghiệp vụ
+
+| Luồng | Sơ đồ |
+| --- | --- |
+| Đăng nhập và làm mới phiên khi access token hết hạn | [Tuần tự xác thực](docs/system-flows.md#1-tuần-tự-đăng-nhập-và-làm-mới-phiên) |
+| Check-in theo chính sách GPS và khuôn mặt | [Tuần tự chấm công](docs/system-flows.md#2-tuần-tự-chấm-công-face--gps) |
+| Cập nhật CCCD từ quét MRZ đến lưu hồ sơ | [Hoạt động CCCD NFC](docs/system-flows.md#3-hoạt-động-cập-nhật-cccd-qua-nfc) |
+| Gửi đơn, duyệt, từ chối và hủy nghỉ phép | [Hoạt động nghỉ phép](docs/system-flows.md#4-hoạt-động-xử-lý-đơn-nghỉ-phép) |
 
 ## Chạy development
 
@@ -33,10 +53,14 @@ docker compose --profile full up -d --build
 docker compose --profile full ps
 ```
 
-- Web tại `http://localhost:5173`. API tại `http://localhost:8081/api`, health tại `/api/actuator/health`.
-- `docker compose up -d` khởi động riêng PostgreSQL và face-service. Có thể chạy Java và Vite trên host theo README từng thành phần.
+- Web tại `http://localhost:5173`. API tại `http://localhost:8081/api`. Kiểm tra bằng `GET /api/actuator/health`.
+- `docker compose up -d` khởi động PostgreSQL và face-service. Trên Windows, [`start-dev.ps1`](start-dev.ps1) dùng PostgreSQL trong Docker và khởi động Spring Boot cùng Vite trên host.
+- Với Android emulator hoặc thiết bị thật, truyền `API_BASE_URL` cho Flutter. Cách dùng `adb reverse` và chọn cổng nằm trong [hướng dẫn HRMS Mobile](hrms_mobile/README.md).
 - Dùng [bộ dữ liệu demo](hrms-web/dev-seed/README.md) trên môi trường local riêng khi cần trình diễn nhiều vai trò.
-- Xem [hướng dẫn production](deploy/DEPLOY.md) cho VPS, Coolify, PaaS tách dịch vụ, Cloudflare Tunnel, hybrid và backup. Web dùng Nginx, còn Compose development dùng Vite.
+
+## Triển khai production
+
+Compose production dùng Nginx làm cổng web và reverse proxy. Dùng `db,web,face` cho VPS chạy trọn bộ, thêm `tunnel` cho Cloudflare Tunnel. Hybrid dùng profile `web` cùng PostgreSQL và face-service từ xa. Khi web triển khai riêng trên Cloudflare Pages, cấu hình URL API ở lúc build và CORS ở backend. [Hướng dẫn deploy và backup](deploy/DEPLOY.md)
 
 ## Kiểm thử và tài liệu báo cáo
 
@@ -54,10 +78,13 @@ docker compose --profile full ps
 | Docker Compose       | Cấu hình development và các profile production `db`, `web`, `tunnel` đều hợp lệ.                                                                                                                                              |
 | Dữ liệu demo         | Tạo đủ 13 tài khoản, chạy duyệt nghỉ, điều chỉnh công, check-in và ghi nhận hai lỗi GPS trên DB riêng.                                                                                                                        |
 
-Mốc này chưa bao gồm kiểm thử NFC, camera và GPS trên thiết bị thật, gửi email qua SMTP thật hoặc deploy trên nền tảng hosted.
+Ngày 09/12/2026, APK debug đã mở trên S24 Ultra và điện thoại gọi được API qua USB. Bản ghi dev xác nhận có lượt GPS thành công. Log NFC ghi nhận thiết bị tiến tới PACE, sau đó có cảnh báo JMRTD. Chưa có bằng chứng hoàn tất đọc và lưu CCCD hoặc chấm công Face + GPS trên máy thật trong lần thử đó.
+
+Lần kiểm tra cấu hình production sau khi tách profile `face` xác nhận Compose hợp lệ ở chế độ đầy đủ và Hybrid. Wrangler Pages local trả HTTP 200 cho route đặt lại mật khẩu, giữ query `token` và phục vụ đúng các asset của Vite. Lần kiểm tra này chưa xác nhận Tunnel, SMTP hoặc triển khai hosted.
 
 - [Kiến trúc và báo cáo sinh trắc học M5.2](docs/m5.2/11-implementation-report.md)
 - [Yêu cầu mobile](docs/mobile-app/03-mobile-functional-requirements.md) và [kế hoạch kiểm thử mobile](docs/mobile-app/08-mobile-test-plan.md)
+- [Thiết kế Figma và prototype 19 màn hình mobile](docs/mobile-app/figma/README.md)
 - [ERD PostgreSQL](hrms-api/HRMS_ERD_PostgreSQL_3.0.mmd) và [chuỗi Flyway đang dùng](hrms-api/src/main/resources/db/migration/)
 
 ## Tác giả
