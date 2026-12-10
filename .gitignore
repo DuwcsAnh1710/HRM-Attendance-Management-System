@@ -29,6 +29,10 @@ logs/
 erd3_text.txt
 *.tmp
 
+# Local demo artifacts and recording tools
+/demo-videos/
+/scripts/
+
 # Python / Face Service
 .venv/
 __pycache__/

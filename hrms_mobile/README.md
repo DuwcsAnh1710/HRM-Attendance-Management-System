@@ -1,5 +1,7 @@
 # HRMS Mobile
 
+[Thiết kế Figma và ảnh tổng quan](../docs/mobile-app/figma/README.md)
+
 Ứng dụng Flutter dành cho nhân viên. Dùng Riverpod và GoRouter quản lý trạng thái và điều hướng, Dio gọi API, Flutter Secure Storage lưu token. Interceptor đồng bộ các yêu cầu refresh và thử lại request tối đa một lần.
 
 ## Phạm vi hiện tại
